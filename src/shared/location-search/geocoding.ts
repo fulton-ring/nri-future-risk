@@ -180,7 +180,6 @@ export async function searchPlaces(
   const key = trimmed.toLowerCase();
   const cached = searchCache.get(key);
   if (cached) return cached;
-  if (!/^\d+[\w-]*\s+\S/.test(trimmed)) return [];
   const payload = await censusRequest(
     "locations/onelineaddress",
     { address: trimmed, benchmark: "Public_AR_Current" },
