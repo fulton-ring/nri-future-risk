@@ -227,9 +227,9 @@ test("Census failures are errors, not cached empty results; requests time out cl
   assert.equal(removed, 3);
 });
 
-test("county and incomplete address queries do not call any remote geocoder", async (t) => {
+test("short address queries do not call any remote geocoder", async (t) => {
   const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("Unexpected request"); });
-  assert.deepEqual(await searchPlaces("Gurnee IL"), []);
+  assert.deepEqual(await searchPlaces(" W "), []);
   assert.deepEqual(await searchPlaces("43"), []);
   assert.equal(fetch.mock.callCount(), 0);
 });

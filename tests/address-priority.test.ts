@@ -14,11 +14,17 @@ test("4318 Eastwood Avenue uses Census without waiting for Photon", async (t) =>
     head: {
       appendChild(script: { src: string }) {
         const url = new URL(script.src);
-        assert.equal(url.searchParams.get("address"), "4318 Eastwood ave gurnee il");
+        const address = url.searchParams.get("address");
+        const wisconsin = address === "W156N8480 Pilgrim Rd Menomonee Falls WI";
+        assert.ok(wisconsin || address === "4318 Eastwood ave gurnee il");
         queueMicrotask(() => callbacks[url.searchParams.get("callback")!]({
           result: { addressMatches: [{
-            matchedAddress: "4318 EASTWOOD AVE, GURNEE, IL, 60031",
-            coordinates: { x: -87.911100537267, y: 42.347397316701 },
+            matchedAddress: wisconsin
+              ? "W156N8480 PILGRIM RD, MENOMONEE FALLS, WI, 53051"
+              : "4318 EASTWOOD AVE, GURNEE, IL, 60031",
+            coordinates: wisconsin
+              ? { x: -88.103611583747, y: 43.171824729389 }
+              : { x: -87.911100537267, y: 42.347397316701 },
           }] },
         }));
       },
@@ -31,5 +37,8 @@ test("4318 Eastwood Avenue uses Census without waiting for Photon", async (t) =>
   assert.equal(results[0]?.label, "4318 EASTWOOD AVE");
   assert.equal(results[0]?.source, "Census");
   assert.deepEqual(results[0]?.coordinates, [-87.911100537267, 42.347397316701]);
+  const wisconsin = await searchPlaces("W156N8480 Pilgrim Rd Menomonee Falls WI");
+  assert.equal(wisconsin[0]?.label, "W156N8480 PILGRIM RD");
+  assert.deepEqual(wisconsin[0]?.coordinates, [-88.103611583747, 43.171824729389]);
   assert.equal(fetch.mock.callCount(), 0);
 });
