@@ -49,7 +49,7 @@ export function LocationAutocomplete({
       if (controller.signal.aborted) return;
       setRemote(matches);
       setActive(-1);
-      if (!matches.length)
+      if (!matches.length && !localResults?.(value).length)
         setMessage("Enter a full street address, city and state.");
     } catch {
       if (!controller.signal.aborted)
@@ -80,6 +80,7 @@ export function LocationAutocomplete({
     <div className="location-autocomplete" onBlur={(e) => {
       if (!e.currentTarget.contains(e.relatedTarget)) {
         clearTimeout(timer.current);
+        setBusy(false);
         setOpen(false);
       }
     }}>
@@ -94,7 +95,10 @@ export function LocationAutocomplete({
         aria-controls={`${id}-results`}
         aria-activedescendant={expanded && results[active] ? `${id}-${active}` : undefined}
         value={query}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          if (query.trim().length >= 3 && !remote.length) void search(query);
+          else setOpen(true);
+        }}
         onChange={(e) => {
           const value = e.target.value;
           cancel();
