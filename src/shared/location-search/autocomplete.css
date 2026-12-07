@@ -1,0 +1,13 @@
+.location-autocomplete { position: relative; width: 100%; min-width: 0; }
+.location-autocomplete > input { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid #b8b2a7; background: #fffef7; color: #34352f; padding: 10px 12px; font: inherit; border-radius: 0; }
+.location-autocomplete > input:focus-visible { outline: 2px solid #527585; outline-offset: 2px; }
+.location-options { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; background: #fffef7; color: #34352f; border: 1px solid #8b877d; box-shadow: 0 8px 20px #0002; max-height: 360px; overflow: auto; }
+.location-options ul { margin: 0; padding: 0; list-style: none; }
+.location-options li + li { border-top: 1px solid #e8e3d8; }
+.location-options button { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.location-options li[aria-selected="true"], .location-options button:hover, .location-options button:focus-visible { background: #eae5da; }
+.location-options strong, .location-options small { display: block; }
+.location-options small { margin-top: 4px; font-size: 12px; color: #6b665d; }
+.location-options p:empty { display: none; }
+.location-options p, .location-options .location-attribution { margin: 0; padding: 8px 12px; font-size: 12px; }
+.location-attribution a { color: inherit; text-decoration: underline; }
