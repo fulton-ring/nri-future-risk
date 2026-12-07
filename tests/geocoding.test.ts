@@ -4,74 +4,10 @@ import {
   censusVintage,
   parseCensusAddresses,
   parseCensusArea,
-  parsePhotonResults,
   searchPlaces,
 } from "../src/clients/geocoding";
 
-const feature = (
-  properties: Record<string, unknown> = {},
-  coordinates: unknown = [-87.62, 41.87],
-) => ({
-  properties: {
-    osm_type: "R",
-    osm_id: 123,
-    countrycode: "US",
-    name: "Chicago",
-    state: "Illinois",
-    type: "city",
-    ...properties,
-  },
-  geometry: { type: "Point", coordinates },
-});
 const census = (geographies: unknown) => ({ result: { geographies } });
-
-test("Photon yields readable places with correctly ordered bounds and precise addresses", () => {
-  const results = parsePhotonResults({
-    features: [
-      feature({ extent: [-88, 42, -87, 41] }),
-      feature({
-        osm_id: 124,
-        type: "house",
-        name: "Library",
-        housenumber: "12",
-        street: "Main Street",
-        city: "Chicago",
-      }),
-    ],
-  });
-  assert.equal(results[0].label, "Chicago");
-  assert.equal(results[0].detail, "Illinois");
-  assert.equal(results[0].kind, "place");
-  assert.deepEqual(results[0].bounds, [-88, 41, -87, 42]);
-  assert.equal(results[1].kind, "address");
-  assert.match(results[1].label + results[1].detail, /12 Main Street/);
-});
-
-test("Photon rejects foreign, missing-country, malformed coordinate hits and invalid bounds", () => {
-  assert.deepEqual(
-    parsePhotonResults({
-      features: [
-        feature({ countrycode: "CA" }),
-        feature({ countrycode: null }),
-        feature({}, [200, 40]),
-        feature({}, ["-87", 41]),
-        feature({}, [0, NaN]),
-      ],
-    }),
-    [],
-  );
-  assert.equal(
-    parsePhotonResults({
-      features: [feature({ extent: [-87, 41, -88, 42] })],
-    })[0].bounds,
-    undefined,
-  );
-  assert.equal(
-    parsePhotonResults({ features: [feature({ countrycode: "PR" })] }).length,
-    1,
-  );
-  assert.deepEqual(parsePhotonResults(null), []);
-});
 
 test("Census parses address matches defensively", () => {
   const results = parseCensusAddresses({
@@ -170,7 +106,7 @@ test("browser JSONP resolves named layers with the selected vintage and cleans u
     value: {
       createElement: () => ({ src: "", remove: () => removed++ }),
       head: {
-        append: (script: { src: string; remove: () => void }) =>
+        appendChild: (script: { src: string; remove: () => void }) =>
           scripts.push(script),
       },
     },
@@ -239,7 +175,7 @@ test("cancelled requests never start a network operation", async () => {
         detail: "",
         coordinates: [-87, 41],
         kind: "place",
-        source: "OpenStreetMap",
+        source: "Census",
       },
       "v1.20",
       "tracts",
@@ -249,83 +185,51 @@ test("cancelled requests never start a network operation", async () => {
   );
 });
 
-test("address fallback failure preserves useful Photon results and JSONP requests time out cleanly", async (t) => {
-  const { searchPlaces, resolvePlaceArea } =
-    await import("../src/clients/geocoding");
-  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
-  const previousDocument = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "document",
-  );
+test("Census failures are errors, not cached empty results; requests time out cleanly", async (t) => {
   const callbacks: Record<string, (payload: unknown) => void> = {};
-  const scripts: { src: string; onerror: () => void; remove: () => void }[] =
-    [];
+  const scripts: { src: string; onerror: () => void; remove: () => void }[] = [];
   let removed = 0;
-  Object.defineProperty(globalThis, "window", {
-    value: callbacks,
-    configurable: true,
-  });
+  Object.defineProperty(globalThis, "window", { value: callbacks, configurable: true });
   Object.defineProperty(globalThis, "document", {
     value: {
       createElement: () => ({ src: "", remove: () => removed++ }),
-      head: {
-        append: (script: (typeof scripts)[number]) => scripts.push(script),
-      },
+      head: { appendChild: (script: (typeof scripts)[number]) => scripts.push(script) },
     },
     configurable: true,
   });
-  t.mock.method(globalThis, "fetch", async () => ({
-    ok: true,
-    json: async () => ({ features: [feature()] }),
-  }));
-  try {
-    const pending = searchPlaces("12 Main Street Chicago IL");
-    // Allow the two asynchronous fetch/JSON steps to reach the JSONP fallback.
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(scripts.length, 1);
-    scripts[0].onerror();
-    assert.equal((await pending)[0].label, "Chicago");
-    assert.equal(Object.keys(callbacks).length, 0);
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "window");
+    Reflect.deleteProperty(globalThis, "document");
+  });
+  const pending = searchPlaces("4318 Eastwood Ave Gurnee Illinois");
+  scripts[0].onerror();
+  await assert.rejects(pending, /unavailable/);
+  assert.equal(Object.keys(callbacks).length, 0);
 
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const timedOut = resolvePlaceArea(
-      {
-        id: "test",
-        label: "Chicago",
-        detail: "",
-        coordinates: [-87, 41],
-        kind: "place",
-        source: "OpenStreetMap",
-      },
-      "v1.20",
-    );
-    const rejection = assert.rejects(timedOut, /timed out/);
-    t.mock.timers.tick(10001);
-    await rejection;
-    assert.equal(Object.keys(callbacks).length, 0);
-    assert.equal(removed, 2);
-  } finally {
-    t.mock.timers.reset();
-    if (previousWindow)
-      Object.defineProperty(globalThis, "window", previousWindow);
-    else Reflect.deleteProperty(globalThis, "window");
-    if (previousDocument)
-      Object.defineProperty(globalThis, "document", previousDocument);
-    else Reflect.deleteProperty(globalThis, "document");
-  }
+  const retry = searchPlaces("4318 Eastwood Ave Gurnee Illinois");
+  assert.equal(scripts.length, 2);
+  const callback = new URL(scripts[1].src).searchParams.get("callback")!;
+  callbacks[callback]({ result: { addressMatches: [{
+    matchedAddress: "4318 EASTWOOD AVE, GURNEE, IL, 60031",
+    coordinates: { x: -87.9111, y: 42.3474 },
+  }] } });
+  const matches = await retry;
+  assert.equal(matches[0].label, "4318 EASTWOOD AVE");
+  assert.deepEqual(await searchPlaces(" 4318 eastwood ave gurnee illinois "), matches);
+  assert.equal(scripts.length, 2);
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const timedOut = searchPlaces("999 Unknown St Chicago IL");
+  const rejection = assert.rejects(timedOut, /timed out/);
+  t.mock.timers.tick(10001);
+  await rejection;
+  assert.equal(Object.keys(callbacks).length, 0);
+  assert.equal(removed, 3);
 });
 
-test("place search retries one dropped request and answers repeat queries from cache", async (t) => {
-  let calls = 0;
-  t.mock.method(globalThis, "fetch", async () => {
-    calls += 1;
-    if (calls === 1) throw new TypeError("network dropped");
-    return new Response(JSON.stringify({ features: [feature({ name: "Retry City" })] }));
-  });
-  const first = await searchPlaces("Retry City");
-  assert.equal(calls, 2);
-  assert.deepEqual(first.map((place) => place.label), ["Retry City"]);
-  const again = await searchPlaces("  retry city ");
-  assert.equal(calls, 2);
-  assert.deepEqual(again, first);
+test("county and incomplete address queries do not call any remote geocoder", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("Unexpected request"); });
+  assert.deepEqual(await searchPlaces("Gurnee IL"), []);
+  assert.deepEqual(await searchPlaces("43"), []);
+  assert.equal(fetch.mock.callCount(), 0);
 });
