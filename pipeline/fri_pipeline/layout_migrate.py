@@ -793,10 +793,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.anonymous and not args.dry_run:
         parser.error("--anonymous is read-only; use it with --dry-run")
+    if args.delete_originals and (args.keep_original_file_catalogs or args.pin_manifest):
+        parser.error("--delete-originals copies nothing; use it on its own")
     bucket = Bucket(args.results_uri, anonymous=args.anonymous)
     if args.delete_originals:
-        if args.keep_original_file_catalogs or args.pin_manifest:
-            parser.error("--delete-originals copies nothing; use it on its own")
         summary = delete_originals(bucket, dry_run=args.dry_run, workers=args.workers)
         print(json.dumps(summary, indent=2))
         return
