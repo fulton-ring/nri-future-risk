@@ -15,12 +15,22 @@ new object, including the new collection.json, README.md and AGENTS.md, is creat
 absent. Dataset catalog.json files (and their README.md/AGENTS.md) are the only existing objects
 replaced, conditional on the generation that was read, so navigation lists only the new files.
 Original objects and the documents pinned by release manifests stay byte-for-byte unchanged.
+
+After the publisher has switched to the new files, --delete-originals removes the combined
+loca2/loca2, nex-gddp-cmip6/nex-gddp-cmip6, nex-gddp-fwi/nex-gddp-fwi and landfire/landfire
+files, every version included. A copied object is deleted only when its copy at every new path
+has the same size, CRC32C, MD5 and SHA-256; versions that were never copied are listed
+separately. Nothing under fri/, nri/, census-boundaries/ or _releases/ is ever deleted, and each
+delete names the generation that was checked. The bucket keeps deleted generations as
+noncurrent versions, so any object can be restored with
+    gcloud storage cp 'gs://BUCKET/KEY#GENERATION' gs://BUCKET/KEY
 """
 
 import argparse
 import copy
 import hashlib
 import json
+import posixpath
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -35,6 +45,7 @@ from .catalog_text import (
     model_input_title,
     prepared_asset_title,
     readme,
+    retired_original,
     source_asset_title,
     text,
 )
@@ -154,6 +165,9 @@ class Bucket:
             content_type="application/json" if key.endswith(".json") else "text/markdown",
             if_generation_match=generation,
         )
+
+    def delete(self, key, generation):
+        self.bucket.blob(self.prefix + key).delete(if_generation_match=int(generation))
 
     def copy(self, source, key):
         target = self.bucket.blob(self.prefix + key)
@@ -388,6 +402,8 @@ def build_plan(bucket, pin_manifests=None, keep_original_catalogs=False):
                 }
             )
         for old_folder, manifests in sources:
+            if retired_original(old_folder):
+                continue
             links.append(
                 {
                     "rel": "derived_from",
@@ -407,7 +423,9 @@ def build_plan(bucket, pin_manifests=None, keep_original_catalogs=False):
             "version": move.version,
             "fri:publication_status": status,
             "fri:copied_from": [
-                {
+                {"collection": folder, "pinnedBy": manifests, "retired": True}
+                if retired_original(folder)
+                else {
                     "href": "../../" + "/".join(folder.split("/")[2:]) + "/collection.json",
                     "pinnedBy": manifests,
                 }
@@ -594,6 +612,158 @@ def migrate(
     return {"dryRun": dry_run, **summary}
 
 
+ORIGINAL_ROOTS = tuple(f"{COLLECTION}/{dataset}/{file}/" for dataset, file in LEGACY_FILES.items())
+KEPT_ROOTS = (
+    *(f"{COLLECTION}/{dataset}/" for dataset in ("fri", "nri", "census-boundaries")),
+    "_releases/",
+    f"{COLLECTION}/_releases/",
+)
+
+
+@dataclass
+class Retirement:
+    copied: list = field(default_factory=list)
+    documents: list = field(default_factory=list)
+    uncopied: list = field(default_factory=list)
+    blocked: list = field(default_factory=list)
+    dangling: list = field(default_factory=list)
+
+    def items(self):
+        return self.copied + self.uncopied + self.documents
+
+    def summary(self):
+        def total(items):
+            return {"objects": len(items), "bytes": sum(item["bytes"] for item in items)}
+
+        versions = {}
+        for item in self.uncopied:
+            versions.setdefault(item["version"], []).append(item)
+        return {
+            "verifiedCopies": total(self.copied),
+            "uncopiedVersions": {
+                version: total(items) for version, items in sorted(versions.items())
+            },
+            "documents": total(self.documents),
+            "delete": total(self.items()),
+            "blocked": [item["reason"] for item in self.blocked],
+            "danglingReferences": sorted(self.dangling),
+        }
+
+
+def retirement_plan(bucket):
+    """Every combined-original object, each proved safe to delete or reported as blocked."""
+    plan = Retirement()
+    targets = {}
+    for move in MOVES:
+        for old_file, paths in move.sources:
+            old_folder = source_collection(move, old_file)
+            if retired_original(old_folder):
+                targets.setdefault(old_folder, []).append((move, paths))
+    for root in ORIGINAL_ROOTS:
+        dataset, file = root.split("/")[1:3]
+        catalog, _ = bucket.read(f"{COLLECTION}/{dataset}/catalog.json")
+        children = {
+            link["href"]
+            for link in json.loads(catalog or b'{"links": []}')["links"]
+            if link.get("rel") == "child"
+        }
+        for key, blob in sorted(bucket.list(root).items()):
+            if not key.startswith(root) or key.startswith(KEPT_ROOTS):
+                raise AssertionError(f"Refusing to delete outside the combined originals: {key}")
+            item = {"key": key, "generation": int(blob.generation), "bytes": blob.size}
+            relative = key[len(root) :]
+            version, _, inner = relative.partition("/")
+            if not inner:
+                if f"{file}/catalog.json" in children:
+                    plan.blocked.append({**item, "reason": f"{key}: still a child of {dataset}"})
+                else:
+                    plan.documents.append(item)
+                continue
+            moves = targets.get(f"{root}{version}")
+            if moves is None:
+                plan.uncopied.append({**item, "version": version})
+                continue
+            copies = [
+                f"{move.identity}/{target}"
+                for move, paths in moves
+                if (target := map_path(inner, paths)) is not None
+            ]
+            if not copies:
+                missing = [
+                    move.identity
+                    for move, _ in moves
+                    if bucket.get(f"{move.identity}/collection.json") is None
+                ]
+                if inner not in ("collection.json", *GUIDES):
+                    plan.blocked.append({**item, "reason": f"{key}: never copied"})
+                elif missing:
+                    plan.blocked.append({**item, "reason": f"{key}: {missing[0]} not written"})
+                else:
+                    plan.documents.append(item)
+                continue
+            sha = (blob.metadata or {}).get("sha256")
+            unverified = [
+                target
+                for target in copies
+                if not sha
+                or (found := bucket.get(target)) is None
+                or not same_bytes(found, blob, sha)
+            ]
+            if unverified:
+                reason = f"{key}: no verified copy at {unverified[0]}"
+                plan.blocked.append({**item, "reason": reason})
+            else:
+                plan.copied.append({**item, "copies": copies})
+    for key in sorted(bucket.list(f"{COLLECTION}/")):
+        if key.startswith(ORIGINAL_ROOTS) or PurePosixPath(key).name not in (
+            "catalog.json",
+            "collection.json",
+        ):
+            continue
+        data, _ = bucket.read(key)
+        document = json.loads(data)
+        for reference in [*document.get("links", []), *document.get("assets", {}).values()]:
+            href = reference.get("href", "")
+            if "://" in href:
+                continue
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(key), href))
+            if target.startswith(ORIGINAL_ROOTS):
+                plan.dangling.append(f"{key} -> {target}")
+    return plan
+
+
+def delete_originals(bucket, *, dry_run=True, workers=16, out=sys.stdout):
+    plan = retirement_plan(bucket)
+    summary = plan.summary()
+    out.write("kind\tobjects\tbytes\n")
+    out.write(f"verified copies\t{summary['verifiedCopies']['objects']}\t")
+    out.write(f"{summary['verifiedCopies']['bytes']}\n")
+    for version, row in summary["uncopiedVersions"].items():
+        out.write(f"never copied ({version})\t{row['objects']}\t{row['bytes']}\n")
+    out.write(f"documents\t{summary['documents']['objects']}\t{summary['documents']['bytes']}\n")
+    for item in plan.items():
+        out.write(f"delete {item['key']}#{item['generation']}\n")
+    for reference in plan.dangling:
+        out.write(f"# dangling after delete: {reference}\n")
+    for item in plan.blocked:
+        out.write(f"blocked {item['reason']}\n")
+    if plan.blocked:
+        count = len(plan.blocked)
+        raise ValueError(f"{count} original objects are not safe to delete; none deleted")
+    if not dry_run:
+        with ThreadPoolExecutor(workers) as pool:
+            list(
+                pool.map(
+                    lambda item: bucket.delete(item["key"], item["generation"]),
+                    plan.copied + plan.uncopied,
+                )
+            )
+        # Navigation documents go last, deepest first.
+        for item in sorted(plan.documents, key=lambda item: -len(PurePosixPath(item["key"]).parts)):
+            bucket.delete(item["key"], item["generation"])
+    return {"dryRun": dry_run, **summary}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -608,6 +778,11 @@ def main(argv=None):
         action="store_true",
         help="Keep linking loca2/loca2 and the other combined file catalogs from their datasets",
     )
+    parser.add_argument(
+        "--delete-originals",
+        action="store_true",
+        help="After cutover: delete the combined original files once every copy is verified",
+    )
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument(
         "--pin-manifest",
@@ -619,6 +794,12 @@ def main(argv=None):
     if args.anonymous and not args.dry_run:
         parser.error("--anonymous is read-only; use it with --dry-run")
     bucket = Bucket(args.results_uri, anonymous=args.anonymous)
+    if args.delete_originals:
+        if args.keep_original_file_catalogs or args.pin_manifest:
+            parser.error("--delete-originals copies nothing; use it on its own")
+        summary = delete_originals(bucket, dry_run=args.dry_run, workers=args.workers)
+        print(json.dumps(summary, indent=2))
+        return
     pins = args.pin_manifest
     if pins is not None:
         pins = [*default_pin_manifests(), *pins]

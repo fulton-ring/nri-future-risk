@@ -377,13 +377,28 @@ COPIED_VERSIONS = {
 }
 
 
+def retired_original(source) -> bool:
+    """Combined source versions are removed once their split copies are verified."""
+    _, dataset, file, _ = source.split("/")
+    return LEGACY_FILES.get(dataset) == file
+
+
 def copied_version_note(sources, manifests) -> str:
+    if all(retired_original(source) for source in sources):
+        state = (
+            ", which were removed from their original combined paths after these copies were "
+            "verified; they were pinned by "
+        )
+    else:
+        state = (
+            ", which remain unchanged at their original paths; "
+            + ("those collections are" if len(sources) != 1 else "that collection is")
+            + " pinned by "
+        )
     return (
         "Its files are server-side copies, verified by checksum, of files first published in "
         + " and ".join(sources)
-        + ", which remain unchanged at their original paths; "
-        + ("that collection is" if len(sources) == 1 else "those collections are")
-        + " pinned by "
+        + state
         + ", ".join(manifests)
         + "."
     )

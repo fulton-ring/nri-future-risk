@@ -15,6 +15,7 @@ from google.cloud import storage
 from scipy import sparse
 
 from .candidate import write_json
+from .catalog_text import LEGACY_FILES
 from .results import (
     COLLECTION,
     DATASET_FILES,
@@ -48,6 +49,12 @@ def stage_cloud(
         check_approval(package, approved_candidate)
         if package["version"] != version or not re.fullmatch(r"v[0-9A-Za-z-]{1,62}", version):
             raise ValueError("Version identity mismatch")
+        bucket, prefix = split_prefix(results_uri)
+        split = client.bucket(bucket).get_blob(
+            f"{prefix.strip('/')}/_releases/{version}-split-layout.json".lstrip("/")
+        )
+        if split is not None:
+            package = split_layout(package, json.loads(split.download_as_bytes()), manifest_sha)
         pairs = dataset_file_pairs(package["datasetFiles"])
         prefixes = [f"{COLLECTION}/{slug}/{file}/{version}/" for slug, file in pairs]
         copies = {
@@ -115,6 +122,28 @@ def stage_cloud(
             "stagingUri": f"{staging_uri.rstrip('/')}/{COLLECTION}/",
             "manifestSha256": manifest_sha,
         }
+
+
+def split_layout(package: dict, supplement: dict, manifest_sha: str) -> dict:
+    """Stage the split raw/prepared copies in place of the combined files they replaced."""
+    if (
+        supplement.get("layout") != "split-raw-prepared"
+        or supplement.get("collection") != package.get("collection")
+        or supplement.get("version") != package["version"]
+        or supplement.get("publishable") != package.get("publishable")
+        or supplement.get("derivedFrom", {}).get("sha256") != manifest_sha
+    ):
+        raise ValueError("Split-layout manifest does not derive from the approved manifest")
+    dataset_files = dict(package["datasetFiles"])
+    for slug, files in supplement["datasetFiles"].items():
+        current = dataset_files.get(slug) or []
+        current = [current] if isinstance(current, str) else current
+        dataset_files[slug] = sorted({*(f for f in current if f != LEGACY_FILES.get(slug)), *files})
+    return {
+        **package,
+        "datasetFiles": dataset_files,
+        "files": {**package["files"], **supplement["files"]},
+    }
 
 
 def dataset_file_pairs(dataset_files: dict) -> list:

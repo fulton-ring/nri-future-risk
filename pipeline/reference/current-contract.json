@@ -23,19 +23,19 @@
   "tractGeometryTemplate": "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_{state}_tract_500k.zip",
   "landfireTiles": [
     {
-      "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/landfire/landfire/v20261109T201655Z/geotiff/raw_-2362395.0_220905.0.tiff",
+      "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/landfire/fbfm40/v20261109T201655Z/geotiff/raw_-2362395.0_220905.0.tiff",
       "sha256": "b78cb0e89efe0eeb23522c0db1886f7095af95621857723372cf4d68a5b87809"
     },
     {
-      "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/landfire/landfire/v20261109T201655Z/geotiff/raw_-17395.0_220905.0.tiff",
+      "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/landfire/fbfm40/v20261109T201655Z/geotiff/raw_-17395.0_220905.0.tiff",
       "sha256": "71ae38c41e0261a74f1036b349b5b26da85aef1a5924a5bbd7d01526a112afef"
     },
     {
-      "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/landfire/landfire/v20261109T201655Z/geotiff/raw_-2362395.0_1744405.0.tiff",
+      "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/landfire/fbfm40/v20261109T201655Z/geotiff/raw_-2362395.0_1744405.0.tiff",
       "sha256": "c27a42b8daa6a7474cb5f6f6c19b6e6f9699f1f15eb9380ba65f431931323574"
     },
     {
-      "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/landfire/landfire/v20261109T201655Z/geotiff/raw_-17395.0_1744405.0.tiff",
+      "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/landfire/fbfm40/v20261109T201655Z/geotiff/raw_-17395.0_1744405.0.tiff",
       "sha256": "ed95bb7d4b86f551933fdc86ccfb798ab5afe83cb9ea9e399eecef58fdcdcae2"
     }
   ],

@@ -230,3 +230,43 @@ def test_staging_accepts_published_single_file_and_split_layout_packages():
     for bad in ({"loca2": "raw-daily"}, {"loca2": ["loca2"]}, {"loca2": []}, {}):
         with pytest.raises(ValueError, match="identity"):
             dataset_file_pairs(bad)
+
+
+def test_staging_uses_the_split_layout_copies_of_an_approved_manifest():
+    from fri_pipeline.results_cloud import dataset_file_pairs, split_layout
+
+    version = "v20261109T201655Z"
+    old = f"future-risk-index/loca2/loca2/{version}/netcdf/a.nc"
+    new = f"future-risk-index/loca2/raw-daily/{version}/netcdf/a.nc"
+    package = {
+        "collection": "future-risk-index",
+        "version": version,
+        "publishable": True,
+        "datasetFiles": {"fri": "counties", "loca2": "loca2", "landfire": "landfire"},
+        "files": {old: {"sha256": "a" * 64, "bytes": 1}},
+    }
+    supplement = {
+        "layout": "split-raw-prepared",
+        "collection": "future-risk-index",
+        "version": version,
+        "publishable": True,
+        "derivedFrom": {"manifest": f"_releases/{version}.json", "sha256": "f" * 64},
+        "datasetFiles": {
+            "loca2": ["prepared-histograms", "raw-daily"],
+            "landfire": ["fbfm40"],
+        },
+        "files": {new: {"sha256": "a" * 64, "bytes": 1}},
+    }
+    staged = split_layout(package, supplement, "f" * 64)
+    assert dataset_file_pairs(staged["datasetFiles"]) == [
+        ("fri", "counties"),
+        ("loca2", "prepared-histograms"),
+        ("loca2", "raw-daily"),
+        ("landfire", "fbfm40"),
+    ]
+    assert staged["files"][new] == package["files"][old]
+    for changed in ({"publishable": False}, {"version": "v1"}, {"layout": None}):
+        with pytest.raises(ValueError, match="does not derive"):
+            split_layout(package, {**supplement, **changed}, "f" * 64)
+    with pytest.raises(ValueError, match="does not derive"):
+        split_layout(package, supplement, "0" * 64)

@@ -195,6 +195,12 @@ class FakeBlob:
             content_type=content_type,
         )
 
+    def delete(self, if_generation_match):
+        if self.bucket.objects[self.name]["generation"] != if_generation_match:
+            raise PreconditionFailed(self.name)
+        self.bucket.deletes.append((self.name, if_generation_match))
+        del self.bucket.objects[self.name]
+
     def rewrite(self, source, token, if_generation_match, if_source_generation_match):
         assert if_generation_match == 0
         original = self.bucket.objects[source.name]
@@ -219,6 +225,7 @@ class PreconditionFailed(Exception):
 class FakeBucket:
     def __init__(self, root: Path):
         self.objects, self.writes, self.copies, self.counter = {}, [], [], 0
+        self.deletes = []
         self.chunked = True
         for path in sorted(root.rglob("*")):
             if path.is_file():
@@ -354,7 +361,15 @@ def test_apply_copies_verified_objects_writes_new_catalogs_and_repeats_cleanly(f
         originals = [
             link for link in document["links"] if link.get("title", "").startswith("Original ")
         ]
-        assert originals and all(link["rel"] == "derived_from" for link in originals)
+        copied_from = document["fri:copied_from"]
+        if identity.startswith("future-risk-index/fri/"):
+            assert originals and all(link["rel"] == "derived_from" for link in originals)
+            assert all("href" in source for source in copied_from)
+            assert "remain unchanged at their original paths" in document["description"]
+        else:
+            assert originals == []
+            assert all(source["retired"] and "href" not in source for source in copied_from)
+            assert "removed from their original combined paths" in document["description"]
     raw = json.loads(after[f"future-risk-index/loca2/raw-daily/{V1}/collection.json"][0])
     assert raw["assets"]["original-loca2"]["title"] == "historical_1950-2014.nc (raw source file)"
     assert raw["assets"]["original-loca2"]["href"] == "netcdf/historical_1950-2014.nc"
@@ -493,3 +508,99 @@ def test_source_that_differs_from_its_release_manifest_is_refused(fake):
 def test_anonymous_access_is_dry_run_only():
     with pytest.raises(SystemExit):
         layout_migrate.main(["--results-uri", "gs://results", "--anonymous"])
+
+
+def delete(store, **kwargs):
+    return layout_migrate.delete_originals(store, out=io.StringIO(), **kwargs)
+
+
+def originals(names):
+    return {name for name in names if name.startswith(layout_migrate.ORIGINAL_ROOTS)}
+
+
+def test_delete_originals_before_the_migration_deletes_nothing(fake):
+    bucket, store = fake
+    before = bucket.snapshot()
+    out = io.StringIO()
+    with pytest.raises(ValueError, match="not safe to delete; none deleted"):
+        layout_migrate.delete_originals(store, dry_run=False, out=out)
+    assert bucket.snapshot() == before and bucket.deletes == []
+    assert f"blocked future-risk-index/loca2/loca2/{V1}/{RAW['loca2']}: no verified copy" in (
+        out.getvalue()
+    )
+    assert "blocked future-risk-index/loca2/loca2/catalog.json: still a child of loca2" in (
+        out.getvalue()
+    )
+
+
+def test_delete_originals_dry_run_counts_verified_copies_and_uncopied_versions(fake):
+    bucket, store = fake
+    run(store, dry_run=False)
+    before = bucket.snapshot()
+    out = io.StringIO()
+    summary = layout_migrate.delete_originals(store, dry_run=True, out=out)
+    assert bucket.snapshot() == before and bucket.deletes == []
+    old = originals(before)
+    copied = {
+        name
+        for name in old
+        if f"/{V1}/" in name
+        and posixpath.basename(name) not in ("collection.json", *layout_migrate.GUIDES)
+    }
+    uncopied = {name for name in old if f"/{OLD}/" in name}
+    assert summary["verifiedCopies"] == {
+        "objects": len(copied),
+        "bytes": sum(len(before[name][0]) for name in copied),
+    }
+    assert summary["uncopiedVersions"] == {
+        OLD: {"objects": len(uncopied), "bytes": sum(len(before[name][0]) for name in uncopied)}
+    }
+    assert summary["delete"]["objects"] == len(old)
+    assert summary["blocked"] == []
+    assert f"delete future-risk-index/landfire/landfire/{V1}/{RAW['landfire']}#" in out.getvalue()
+
+
+def test_delete_originals_removes_only_combined_originals_with_matching_generations(fake):
+    bucket, store = fake
+    run(store, dry_run=False)
+    before = bucket.snapshot()
+    summary = delete(store, dry_run=False)
+    after = bucket.snapshot()
+    removed = set(before) - set(after)
+    assert removed == originals(before) and len(removed) == summary["delete"]["objects"]
+    assert set(after) <= set(before)
+    assert all(after[name] == before[name] for name in after)
+    assert all(generation == before[name][1] for name, generation in bucket.deletes)
+    assert not any(name.startswith(layout_migrate.KEPT_ROOTS) for name, _ in bucket.deletes)
+    for identity in NEW:
+        assert f"{identity}/collection.json" in after
+    assert f"future-risk-index/fri/counties/{V2}/prepared/area_ids.json" in after
+    assert "future-risk-index/loca2/catalog.json" in after
+    assert delete(store, dry_run=True)["delete"]["objects"] == 0
+
+
+def test_delete_originals_refuses_a_copy_whose_bytes_differ(fake):
+    bucket, store = fake
+    run(store, dry_run=False)
+    target = f"future-risk-index/nex-gddp-fwi/raw-annual/{V1}/{RAW['nex-gddp-fwi']}"
+    bucket.objects[target]["metadata"]["sha256"] = "0" * 64
+    before = bucket.snapshot()
+    with pytest.raises(ValueError, match="not safe to delete"):
+        delete(store, dry_run=False)
+    assert bucket.snapshot() == before and bucket.deletes == []
+
+
+def test_delete_originals_refuses_while_the_dataset_still_links_the_combined_file(fake):
+    bucket, store = fake
+    run(store, dry_run=False, keep_original_catalogs=True)
+    before = bucket.snapshot()
+    with pytest.raises(ValueError, match="not safe to delete"):
+        delete(store, dry_run=False)
+    assert bucket.snapshot() == before and bucket.deletes == []
+
+
+def test_delete_originals_is_its_own_command():
+    with pytest.raises(SystemExit):
+        layout_migrate.main(
+            ["--results-uri", "gs://results", "--delete-originals", "--keep-original-file-catalogs"]
+        )
