@@ -5,6 +5,7 @@ import {
   CircleHelp,
   Database,
   Github,
+  Heart,
   Check,
   ChevronDown,
   Map as MapIcon,
@@ -56,6 +57,7 @@ import {
 } from "./lib/risk";
 const RiskMap = lazy(() => import("./components/map/Map"));
 const GITHUB_URL = "https://github.com/fulton-ring/nri-future-risk";
+const DONATE_URL = "https://donorbox.org/open-environmental-data-project-donations-2";
 const RISK_REPORT_URL = import.meta.env.VITE_RISK_REPORT_URL || "https://fulton-ring-risk-report.jeremy-herzog.workers.dev/";
 
 // Layout sizes are a per-viewer convenience; never let blocked storage break the page.
@@ -172,6 +174,7 @@ export default function App() {
   const methodologyUrl = assetUrl(`versions/${release.id}/methodology.html`);
   const dataUrl = assetUrl(`versions/${release.id}/data.html`);
   const trackReportClick = () => track("risk_report_link_clicked", {}, { beforeNavigation: true });
+  const trackDonateClick = () => track("donate_link_clicked");
   const share = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -354,10 +357,14 @@ export default function App() {
           {desktop ? (
             <>
               <button className="icon-button" onClick={openGuide} aria-label="How to use the map" title="How to use the map"><CircleHelp size={18} /></button>
-              <a className="github-link" href={GITHUB_URL} target="_blank" rel="noopener noreferrer"><Github size={17} aria-hidden="true" /> GitHub</a>
+              <a className="github-link" href={GITHUB_URL} target="_blank" rel="noopener noreferrer" aria-label="View source on GitHub" title="View source on GitHub"><Github size={18} aria-hidden="true" /></a>
               <button className="icon-button" onClick={share} aria-label="Share view" title="Share view">
                 {copied === "Link copied" ? <Check size={18} /> : <Share2 size={18} />}
               </button>
+              <a className="donate-link" href={DONATE_URL} target="_blank" rel="noopener noreferrer" onClick={trackDonateClick}>
+                <Heart size={16} aria-hidden="true" />
+                <span>Donate</span>
+              </a>
               <a className="report-link" href={RISK_REPORT_URL} onClick={trackReportClick}>
                 <FileText size={16} aria-hidden="true" />
                 <span>Get my risk report</span>
@@ -379,6 +386,7 @@ export default function App() {
                   {copied === "Link copied" ? <Check size={17} aria-hidden="true" /> : <Share2 size={17} aria-hidden="true" />}
                   {copied === "Link copied" ? "Link copied" : "Share this view"}
                 </button>
+                <a href={DONATE_URL} target="_blank" rel="noopener noreferrer" onClick={() => { setMenuOpen(false); trackDonateClick(); }}><Heart size={17} aria-hidden="true" /> Donate</a>
                 <a className="header-menu-report" href={RISK_REPORT_URL} onClick={trackReportClick}>
                   <FileText size={17} aria-hidden="true" /> Get my risk report
                 </a>
