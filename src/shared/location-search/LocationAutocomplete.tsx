@@ -59,7 +59,7 @@ export function LocationAutocomplete({
     try {
       const matches = await searchPlaces(value, controller.signal);
       if (controller.signal.aborted) return;
-      if (completing && matches.length === 1) return void select(matches[0]);
+      if (completing && matches.length === 1 && matches[0]) return void select(matches[0]);
       setRemote(matches);
       setActive(-1);
       if (!matches.length && !localResults?.(value).length)

@@ -17,7 +17,7 @@ type Picked = import("../src/shared/location-search/LocationAutocomplete.tsx").S
 
 const census: Record<string, string[]> = {};
 const censusQueries: string[] = [];
-const point = (address: string) => ({ x: -87.9 - address.length / 1000, y: 42.3 });
+const point = (address: string) => ({ x: -87.9 - [...address].reduce((sum, c) => sum + c.charCodeAt(0), 0) / 1e5, y: 42.3 });
 const appendChild = document.head.appendChild.bind(document.head);
 document.head.appendChild = ((node: HTMLScriptElement) => {
   if (!node.src?.includes("geocoding.geo.census.gov")) return appendChild(node);
@@ -101,10 +101,10 @@ test("choosing a completion keeps the typed house number and auto-selects the si
   await wait(100);
   assert.equal(censusQueries.at(-1), "4318 Eastwood Avenue, Gurnee, IL 60031");
   assert.equal(view.picked.length, 1);
-  assert.equal(view.picked[0].source, "Census");
-  assert.equal(view.picked[0].label, "4318 EASTWOOD AVE");
-  assert.deepEqual(view.picked[0].coordinates, [point("4318 EASTWOOD AVE, GURNEE, IL, 60031").x, 42.3]);
-  assert.notDeepEqual(view.picked[0].coordinates, photonCoordinates);
+  assert.equal(view.picked[0]?.source, "Census");
+  assert.equal(view.picked[0]?.label, "4318 EASTWOOD AVE");
+  assert.deepEqual(view.picked[0]?.coordinates, [point("4318 EASTWOOD AVE, GURNEE, IL, 60031").x, 42.3]);
+  assert.notDeepEqual(view.picked[0]?.coordinates, photonCoordinates);
   assert.equal(view.input.value, "4318 EASTWOOD AVE");
   await view.unmount();
 });
@@ -142,6 +142,6 @@ test("Photon failures and stalls never hold back Census results", async () => {
   assert.deepEqual(view.options(), ["562 WILSON AVE"]);
   await view.click("562 WILSON AVE");
   assert.equal(view.picked.length, 1);
-  assert.equal(view.picked[0].source, "Census");
+  assert.equal(view.picked[0]?.source, "Census");
   await view.unmount();
 });
