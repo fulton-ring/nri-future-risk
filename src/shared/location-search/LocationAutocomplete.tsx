@@ -73,7 +73,9 @@ export function LocationAutocomplete({
       if (completing && matches.length === 1 && matches[0]) return void select(matches[0]);
       setRemote(matches);
       setActive(-1);
-      const nearby = places ? (await suggested).places : [];
+      // Place names only matter for name queries; an address query shows Census results now and
+      // Geoapify's address suggestions whenever they arrive.
+      const nearby = places && !/^\s*\d/.test(value) ? (await suggested).places : [];
       if (controller.signal.aborted) return;
       if (!matches.length && !nearby.length && !localResults?.(value).length)
         setMessage(completing ? "No exact address found. Enter a full street address with house number, city and state." : places ? placeOrAddress : fullAddress);

@@ -283,7 +283,8 @@ export async function suggestLocations(query: string, signal?: AbortSignal): Pro
   const controller = new AbortController();
   const onAbort = () => controller.abort();
   signal?.addEventListener("abort", onAbort, { once: true });
-  const timer = setTimeout(() => controller.abort(), 5000);
+  // Geoapify takes 4–5 s for house-numbered addresses; names return in under 2 s.
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const url = new URL("https://api.geoapify.com/v1/geocode/autocomplete");
     url.search = new URLSearchParams({ text: trimmed, filter: `countrycode:${usCountries}`, limit: "8", lang: "en", format: "json", apiKey: key }).toString();
