@@ -31,27 +31,26 @@ document.head.appendChild = ((node: HTMLScriptElement) => {
   return node;
 }) as typeof document.head.appendChild;
 
-const photonCoordinates: [number, number] = [-87.9122129, 42.3473481];
-const street = (name: string, city: string, state: string, postcode: string) => ({
-  type: "Feature",
-  geometry: { type: "Point", coordinates: photonCoordinates },
-  properties: { type: "street", name, city, state, postcode, countrycode: "US" },
+process.env.VITE_GEOAPIFY_KEY = "test-key";
+const geoapifyCoordinates: [number, number] = [-87.9122129, 42.3473481];
+const street = (street: string, city: string, state_code: string, postcode: string) => ({
+  result_type: "street", street, city, state_code, postcode, lon: geoapifyCoordinates[0], lat: geoapifyCoordinates[1],
 });
-let photon: (q: string, signal: AbortSignal) => Promise<unknown> = async () => ({ features: [] });
-const photonQueries: string[] = [];
+let geoapify: (text: string, signal: AbortSignal) => Promise<unknown> = async () => ({ results: [] });
+const geoapifyQueries: string[] = [];
 globalThis.fetch = (async (input: URL, init?: RequestInit) => {
-  const q = new URL(input).searchParams.get("q")!;
-  photonQueries.push(q);
-  return Response.json(await photon(q, init!.signal!));
+  const text = new URL(input).searchParams.get("text")!;
+  geoapifyQueries.push(text);
+  return Response.json(await geoapify(text, init!.signal!));
 }) as typeof fetch;
 
 const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
-async function mount(localResults?: (query: string) => Picked[]) {
+async function mount(localResults?: (query: string) => Picked[], places = false) {
   const picked: Picked[] = [];
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  await act(async () => root.render(createElement(LocationAutocomplete, { onSelect: (place) => void picked.push(place), localResults })));
+  await act(async () => root.render(createElement(LocationAutocomplete, { onSelect: (place) => void picked.push(place), localResults, places })));
   const input = container.querySelector("input")!;
   return {
     picked,
@@ -78,24 +77,24 @@ async function mount(localResults?: (query: string) => Picked[]) {
   };
 }
 
-test("Census matches come first, then Photon completions; Photon is queried without the house number", async () => {
+test("Census matches come first, then Geoapify suggestions for the full typed text", async () => {
   census["4318 Eastwood ave gurnee"] = ["4318 EASTWOOD AVE, GURNEE, IL, 60031"];
-  photon = async () => ({ features: [street("Eastwood Avenue", "Gurnee", "Illinois", "60031"), street("West Eastwood Avenue", "Gurnee", "Illinois", "60031")] });
+  geoapify = async () => ({ results: [street("Eastwood Avenue", "Gurnee", "IL", "60031"), street("West Eastwood Avenue", "Gurnee", "IL", "60031")] });
   const view = await mount((query) => query.includes("gurnee") ? [{ id: "county:17097", label: "Lake", detail: "IL", coordinates: [-88, 42.3], kind: "place", source: "Census", areaId: "17097" }] : []);
   await view.type("4318 Eastwood ave gurnee");
   assert.deepEqual(view.options(), ["Lake", "4318 EASTWOOD AVE", "4318 Eastwood Avenue", "4318 West Eastwood Avenue"]);
-  assert.equal(photonQueries.at(-1), "Eastwood ave gurnee");
+  assert.equal(geoapifyQueries.at(-1), "4318 Eastwood ave gurnee");
   assert.equal(view.picked.length, 0);
   await view.unmount();
 });
 
-test("choosing a completion keeps the typed house number and auto-selects the single Census match, never Photon's point", async () => {
+test("choosing a completion keeps the typed house number and auto-selects the single Census match, never the suggestion's point", async () => {
   census["4318 Eastwood Avenue, Gurnee, IL 60031"] = ["4318 EASTWOOD AVE, GURNEE, IL, 60031"];
-  photon = async () => ({ features: [street("Eastwood Avenue", "Gurnee", "Illinois", "60031")] });
+  geoapify = async () => ({ results: [street("Eastwood Avenue", "Gurnee", "IL", "60031")] });
   const view = await mount();
   await view.type("4318 Eastwood");
   assert.deepEqual(view.options(), ["4318 Eastwood Avenue"]);
-  assert.match(view.status(), /complete the address/);
+  assert.match(view.status(), /Choose an address/);
   await view.key("ArrowDown");
   await view.key("Enter");
   await wait(100);
@@ -104,14 +103,14 @@ test("choosing a completion keeps the typed house number and auto-selects the si
   assert.equal(view.picked[0]?.source, "Census");
   assert.equal(view.picked[0]?.label, "4318 EASTWOOD AVE");
   assert.deepEqual(view.picked[0]?.coordinates, [point("4318 EASTWOOD AVE, GURNEE, IL, 60031").x, 42.3]);
-  assert.notDeepEqual(view.picked[0]?.coordinates, photonCoordinates);
+  assert.notDeepEqual(view.picked[0]?.coordinates, geoapifyCoordinates);
   assert.equal(view.input.value, "4318 EASTWOOD AVE");
   await view.unmount();
 });
 
 test("a completion with several Census matches lists them; with none it asks for a full address", async () => {
   census["100 Main Street, Springfield, MA 01105"] = ["100 MAIN ST, SPRINGFIELD, MA, 01105", "100 MAIN ST, SPRINGFIELD, MA, 01151"];
-  photon = async () => ({ features: [street("Main Street", "Springfield", "Massachusetts", "01105"), street("Elm Street", "Nowhere", "Ohio", "")] });
+  geoapify = async () => ({ results: [street("Main Street", "Springfield", "MA", "01105"), street("Elm Street", "Nowhere", "OH", "")] });
   const view = await mount();
   await view.type("100 Main Spring");
   await view.click("100 Main Street");
@@ -128,20 +127,36 @@ test("a completion with several Census matches lists them; with none it asks for
   await view.unmount();
 });
 
-test("Photon failures and stalls never hold back Census results", async () => {
+test("suggestion failures and stalls never hold back Census results", async () => {
   census["562 Wilson Ave Brooklyn"] = ["562 WILSON AVE, BROOKLYN, NY, 11207"];
-  photon = async () => { throw new Error("Photon is down"); };
+  geoapify = async () => { throw new Error("Geoapify is down"); };
   const view = await mount();
   await view.type("562 Wilson Ave Brooklyn");
   assert.deepEqual(view.options(), ["562 WILSON AVE"]);
   assert.equal(view.status(), "");
 
   census["562 Wilson Avenue Brooklyn"] = ["562 WILSON AVE, BROOKLYN, NY, 11207"];
-  photon = (_q, signal) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  geoapify = (_q, signal) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
   await view.type("562 Wilson Avenue Brooklyn");
   assert.deepEqual(view.options(), ["562 WILSON AVE"]);
   await view.click("562 WILSON AVE");
   assert.equal(view.picked.length, 1);
   assert.equal(view.picked[0]?.source, "Census");
+  await view.unmount();
+});
+
+test("with places, cities and neighborhoods are offered and keep their own point", async () => {
+  geoapify = async () => ({ results: [{ result_type: "city", address_line1: "Napa, CA", name: "Napa", city: "Napa", state_code: "CA", lon: -122.2855, lat: 38.2971 }] });
+  const plain = await mount();
+  await plain.type("Napa");
+  assert.deepEqual(plain.options(), []);
+  await plain.unmount();
+  const view = await mount(undefined, true);
+  await view.type("Napa");
+  assert.deepEqual(view.options(), ["Napa"]);
+  await view.click("Napa");
+  assert.equal(view.picked.length, 1);
+  assert.equal(view.picked[0]?.kind, "place");
+  assert.deepEqual(view.picked[0]?.coordinates, [-122.2855, 38.2971]);
   await view.unmount();
 });

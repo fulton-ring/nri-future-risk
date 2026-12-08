@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { searchPlaces } from "../src/clients/geocoding";
 
-test("4318 Eastwood Avenue uses Census without waiting for Photon", async (t) => {
+test("4318 Eastwood Avenue uses Census without waiting for suggestions", async (t) => {
   const callbacks: Record<string, (payload: unknown) => void> = {};
   Object.defineProperty(globalThis, "window", { configurable: true, value: callbacks });
   t.after(() => {
@@ -31,7 +31,7 @@ test("4318 Eastwood Avenue uses Census without waiting for Photon", async (t) =>
     },
   } });
   const fetch = t.mock.method(globalThis, "fetch", async () => {
-    throw new Error("Photon must not run before an exact address lookup");
+    throw new Error("Suggestions must not run before an exact address lookup");
   });
   const results = await searchPlaces("4318 Eastwood ave gurnee il");
   assert.equal(results[0]?.label, "4318 EASTWOOD AVE");

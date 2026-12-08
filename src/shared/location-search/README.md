@@ -1,11 +1,13 @@
 # Shared location search
 
 The map and risk-report intake use this geocoder, React autocomplete and stylesheet.
-Photon assists, Census decides. While typing, Census exact matches are listed
-first and Photon street suggestions follow as completions. Choosing a completion
-rewrites the input (keeping the typed house number and unit) and runs the Census
-lookup on it; a single Census match is selected automatically. Only Census results
-carry a point to `onSelect`, and a Photon failure only hides the completions.
+Geoapify suggests, Census decides addresses. While typing, Census exact matches are listed
+first, then Geoapify suggestions. Choosing an address suggestion rewrites the input
+(keeping a typed house number and unit) and runs the Census lookup on it; a single
+Census match is selected automatically, so an address's point always comes from Census.
+With `places`, Geoapify's cities and neighborhoods are offered too and keep Geoapify's
+point. Suggestions need `VITE_GEOAPIFY_KEY`, a browser key restricted to the apps'
+origins in Geoapify; without it, or when Geoapify fails, search falls back to Census.
 The map also matches counties from its loaded dataset, without a network request.
 Only successful lookups are cached, in memory.
 

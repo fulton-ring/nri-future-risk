@@ -31,6 +31,8 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build:cloudflare
+        env:
+          VITE_GEOAPIFY_KEY: ${{ vars.GEOAPIFY_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: preview-site-${{ github.run_id }}

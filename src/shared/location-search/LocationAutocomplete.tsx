@@ -1,20 +1,24 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { searchPlaces, suggestAddresses, type AddressCompletion, type PlaceResult } from "./geocoding";
+import { searchPlaces, suggestLocations, type AddressCompletion, type PlaceResult } from "./geocoding";
 import "./autocomplete.css";
 
 export type SearchResult = PlaceResult & { areaId?: string };
 type Option = { place: SearchResult } | { completion: AddressCompletion };
 const fullAddress = "Enter a full street address, city and state.";
+const placeOrAddress = "Enter a street address, neighborhood or city.";
 
 export function LocationAutocomplete({
   onSelect,
   localResults,
+  places = false,
   label = "Street address or county",
   placeholder = label,
   autoFocus,
 }: {
   onSelect: (place: SearchResult, signal: AbortSignal) => void | Promise<void>;
   localResults?: (query: string) => SearchResult[];
+  /** Also offer cities and neighborhoods, located at the suggestion's own point. */
+  places?: boolean;
   label?: string;
   placeholder?: string;
   autoFocus?: boolean;
@@ -23,6 +27,7 @@ export function LocationAutocomplete({
   const [query, setQuery] = useState("");
   const [remote, setRemote] = useState<SearchResult[]>([]);
   const [completions, setCompletions] = useState<AddressCompletion[]>([]);
+  const [placeMatches, setPlaceMatches] = useState<SearchResult[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [busy, setBusy] = useState(false);
@@ -30,7 +35,7 @@ export function LocationAutocomplete({
   const request = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const options: Option[] = [
-    ...[...(localResults?.(query) ?? []), ...remote].map((place) => ({ place })),
+    ...[...(localResults?.(query) ?? []), ...remote, ...placeMatches].map((place) => ({ place })),
     ...completions.map((completion) => ({ completion })),
   ];
   useEffect(() => () => {
@@ -50,20 +55,25 @@ export function LocationAutocomplete({
     setBusy(true);
     setOpen(true);
     setMessage("");
-    if (!completing)
-      suggestAddresses(value, controller.signal).then((found) => {
-        if (controller.signal.aborted) return;
-        setCompletions(found);
-        setActive(-1);
-      }, () => {});
+    const suggested = completing
+      ? Promise.resolve({ addresses: [], places: [] })
+      : suggestLocations(value, controller.signal).catch(() => ({ addresses: [], places: [] }));
+    void suggested.then((found) => {
+      if (controller.signal.aborted || completing) return;
+      setCompletions(found.addresses);
+      setPlaceMatches(places ? found.places : []);
+      setActive(-1);
+    });
     try {
       const matches = await searchPlaces(value, controller.signal);
       if (controller.signal.aborted) return;
       if (completing && matches.length === 1 && matches[0]) return void select(matches[0]);
       setRemote(matches);
       setActive(-1);
-      if (!matches.length && !localResults?.(value).length)
-        setMessage(completing ? "No exact address found. Enter a full street address with house number, city and state." : fullAddress);
+      const nearby = places ? (await suggested).places : [];
+      if (controller.signal.aborted) return;
+      if (!matches.length && !nearby.length && !localResults?.(value).length)
+        setMessage(completing ? "No exact address found. Enter a full street address with house number, city and state." : places ? placeOrAddress : fullAddress);
     } catch {
       if (!controller.signal.aborted)
         setMessage("Location search is unavailable. Please try again.");
@@ -91,13 +101,14 @@ export function LocationAutocomplete({
   const complete = (completion: AddressCompletion) => {
     setQuery(completion.text);
     setRemote([]);
+    setPlaceMatches([]);
     setCompletions([]);
     setActive(-1);
     void search(completion.text, true);
   };
   const choose = (option: Option) =>
     "place" in option ? void select(option.place) : complete(option.completion);
-  const status = busy ? "Finding location…" : message === fullAddress && completions.length ? "Choose a street below to complete the address." : message;
+  const status = busy ? "Finding location…" : (message === fullAddress || message === placeOrAddress) && completions.length ? "Choose an address below." : message;
   const expanded = open && query.trim().length >= 3;
   return (
     <div className="location-autocomplete" onBlur={(e) => {
@@ -119,7 +130,7 @@ export function LocationAutocomplete({
         aria-activedescendant={expanded && options[active] ? `${id}-${active}` : undefined}
         value={query}
         onFocus={() => {
-          if (query.trim().length >= 3 && !remote.length && !completions.length) void search(query);
+          if (query.trim().length >= 3 && !remote.length && !placeMatches.length && !completions.length) void search(query);
           else setOpen(true);
         }}
         onChange={(e) => {
@@ -127,6 +138,7 @@ export function LocationAutocomplete({
           cancel();
           setQuery(value);
           setRemote([]);
+          setPlaceMatches([]);
           setCompletions([]);
           setActive(-1);
           setMessage("");
@@ -161,17 +173,17 @@ export function LocationAutocomplete({
                 <li key={item.id} id={`${id}-${i}`} role="option" aria-selected={i === active} className={"completion" in option ? "location-completion" : undefined}>
                   <button type="button" onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(option)}>
                     <strong>{item.label}</strong>
-                    <small>{"completion" in option ? `${item.detail} · complete address` : item.detail}</small>
+                    <small>{item.detail}</small>
                   </button>
                 </li>
               );
             })}
           </ul>
           <p role="status">{status}</p>
-          {!!(remote.length || completions.length) && (
+          {!!(remote.length || placeMatches.length || completions.length) && (
             <small className="location-attribution">
               {!!remote.length && "Addresses: US Census Bureau. "}
-              {!!completions.length && <>Streets: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a> via Photon</>}
+              {!!(placeMatches.length || completions.length) && <>Suggestions: <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Powered by Geoapify</a>, <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a> contributors</>}
             </small>
           )}
         </div>
