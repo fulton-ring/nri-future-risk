@@ -33,12 +33,16 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: "npm"
       - name: Install dependencies
         run: npm ci
+      - name: Test
+        run: npm test
       - name: Build
         run: npm run build
+      - name: Verify remote release data before deploying
+        run: node scripts/check_preview_http.mjs --before-deploy "https://fulton-ring.github.io/nri-future-risk/"
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload artifact

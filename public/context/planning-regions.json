@@ -1,0 +1,396 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-11T22:25:25.109892+00:00",
+  "researchBaseline": {
+    "baseline": "NRI v1.20",
+    "geography": "counties",
+    "sourceUrl": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet",
+    "sourceSha256": "191e86bb56174c3d9973ee55ee282f03be3dd80aaed5b709cff5eb38527da17b"
+  },
+  "license": {
+    "name": "CC BY-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution": "Original summaries of cited public sources; source publications retain their own terms."
+  },
+  "counties": {
+    "09110": {
+      "name": "Capitol Planning Region",
+      "description": "Hartford and its suburbs bring nearly a million people, busy roads, homes and major employers into the Capitol region. When Connecticut gets a run of hot summer days, that large urban population leaves a lot of people exposed to extreme heat.",
+      "baseline": "NRI v1.20",
+      "population": {
+        "value": 994115,
+        "year": 2025,
+        "date": "July 1, 2025",
+        "sourceUrl": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+      },
+      "sources": [
+        {
+          "title": "U.S. Census Bureau population estimates (2025)",
+          "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+        },
+        {
+          "title": "Capitol Region Council of Governments — economic development strategy",
+          "url": "https://crcogct.org/comprehensive-economic-development-strategy-ceds/"
+        },
+        {
+          "title": "Exact NRI v1.20 baseline fields and recreated results",
+          "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet"
+        }
+      ],
+      "researchComparisons": [
+        {
+          "kind": "riskPercentile",
+          "hazard": "EXHT",
+          "value": 96.40333975594089,
+          "relation": "top10"
+        },
+        {
+          "kind": "riskPercentile",
+          "hazard": "WFIR",
+          "value": 56.93384223918575,
+          "relation": "aboveMedian"
+        }
+      ],
+      "sourceNote": "Population and local facts come from the cited sources. The description explains the place, rather than a fixed future scenario.",
+      "attribution": "Written from cited Census, regional planning and economic-development sources.",
+      "languageStyle": "plain-place-context"
+    },
+    "09120": {
+      "name": "Greater Bridgeport Planning Region",
+      "description": "Greater Bridgeport combines dense city neighborhoods with factories, hospitals and homes along Long Island Sound. Summer heat affects a lot of people in a small area, while the shoreline puts waterfront buildings in the path of coastal storms.",
+      "baseline": "NRI v1.20",
+      "population": {
+        "value": 337697,
+        "year": 2025,
+        "date": "July 1, 2025",
+        "sourceUrl": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+      },
+      "sources": [
+        {
+          "title": "U.S. Census Bureau population estimates (2025)",
+          "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+        },
+        {
+          "title": "Connecticut MetroCOG — Greater Bridgeport target industries",
+          "url": "https://choosegreaterbridgeport.com/target-industries.php"
+        },
+        {
+          "title": "Exact NRI v1.20 baseline fields and recreated results",
+          "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet"
+        }
+      ],
+      "researchComparisons": [
+        {
+          "kind": "riskPercentile",
+          "hazard": "EXHT",
+          "value": 77.61721258831086,
+          "relation": "top25"
+        },
+        {
+          "kind": "riskPercentile",
+          "hazard": "WFIR",
+          "value": 23.918575063613236,
+          "relation": "bottom25"
+        }
+      ],
+      "sourceNote": "Population and local facts come from the cited sources. The description explains the place, rather than a fixed future scenario.",
+      "attribution": "Written from cited Census, regional planning and economic-development sources.",
+      "languageStyle": "plain-place-context"
+    },
+    "09130": {
+      "name": "Lower Connecticut River Valley Planning Region",
+      "description": "The Lower Connecticut River Valley includes Middletown, smaller river towns and communities along Long Island Sound. Summer heat affects residents and outdoor workers, while coastal storms can threaten waterfront homes, roads and marinas.",
+      "baseline": "NRI v1.20",
+      "population": {
+        "value": 177311,
+        "year": 2025,
+        "date": "July 1, 2025",
+        "sourceUrl": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+      },
+      "sources": [
+        {
+          "title": "U.S. Census Bureau population estimates (2025)",
+          "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+        },
+        {
+          "title": "RiverCOG regional plan — economic development existing conditions",
+          "url": "https://easthamptonct.gov/DocumentCenter/View/495/River-COG-Existing-Conditions-Report-2021-2031-PDF"
+        },
+        {
+          "title": "Exact NRI v1.20 baseline fields and recreated results",
+          "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet"
+        }
+      ],
+      "researchComparisons": [
+        {
+          "kind": "riskPercentile",
+          "hazard": "EXHT",
+          "value": 42.19653179190752,
+          "relation": "belowMedian"
+        },
+        {
+          "kind": "riskPercentile",
+          "hazard": "WFIR",
+          "value": 43.63867684478372,
+          "relation": "belowMedian"
+        }
+      ],
+      "sourceNote": "Population and local facts come from the cited sources. The description explains the place, rather than a fixed future scenario.",
+      "attribution": "Written from cited Census, regional planning and economic-development sources.",
+      "languageStyle": "plain-place-context"
+    },
+    "09140": {
+      "name": "Naugatuck Valley Planning Region",
+      "description": "Waterbury, Bristol and the surrounding valley towns have a large population and a long industrial history. Hot summer days affect people across their built-up neighborhoods, with homes, workplaces and hospitals all exposed to the heat.",
+      "baseline": "NRI v1.20",
+      "population": {
+        "value": 463349,
+        "year": 2025,
+        "date": "July 1, 2025",
+        "sourceUrl": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+      },
+      "sources": [
+        {
+          "title": "U.S. Census Bureau population estimates (2025)",
+          "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+        },
+        {
+          "title": "Naugatuck Valley economic development strategy — employment clusters",
+          "url": "https://nvcogct.gov/wp-content/uploads/2023/02/2022-NVC-EDD-CEDS-Report.pdf"
+        },
+        {
+          "title": "Exact NRI v1.20 baseline fields and recreated results",
+          "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet"
+        }
+      ],
+      "researchComparisons": [
+        {
+          "kind": "riskPercentile",
+          "hazard": "EXHT",
+          "value": 80.73217726396916,
+          "relation": "top25"
+        },
+        {
+          "kind": "riskPercentile",
+          "hazard": "WFIR",
+          "value": 47.70992366412214,
+          "relation": "belowMedian"
+        }
+      ],
+      "sourceNote": "Population and local facts come from the cited sources. The description explains the place, rather than a fixed future scenario.",
+      "attribution": "Written from cited Census, regional planning and economic-development sources.",
+      "languageStyle": "plain-place-context"
+    },
+    "09150": {
+      "name": "Northeastern Connecticut Planning Region",
+      "description": "Northeastern Connecticut is a landscape of small towns, farms and woods. Dry spells can hurt crops and leave vegetation ready to burn near rural homes, while humid summer heat affects residents and people working outside.",
+      "baseline": "NRI v1.20",
+      "population": {
+        "value": 98096,
+        "year": 2025,
+        "date": "July 1, 2025",
+        "sourceUrl": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+      },
+      "sources": [
+        {
+          "title": "U.S. Census Bureau population estimates (2025)",
+          "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+        },
+        {
+          "title": "Northeastern Connecticut Chamber of Commerce — business and industry",
+          "url": "https://nectchamber.com/business-industry/"
+        },
+        {
+          "title": "Exact NRI v1.20 baseline fields and recreated results",
+          "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet"
+        }
+      ],
+      "researchComparisons": [
+        {
+          "kind": "riskPercentile",
+          "hazard": "EXHT",
+          "value": 49.67886962106615,
+          "relation": "belowMedian"
+        },
+        {
+          "kind": "riskPercentile",
+          "hazard": "WFIR",
+          "value": 22.900763358778622,
+          "relation": "bottom25"
+        }
+      ],
+      "sourceNote": "Population and local facts come from the cited sources. The description explains the place, rather than a fixed future scenario.",
+      "attribution": "Written from cited Census, regional planning and economic-development sources.",
+      "languageStyle": "plain-place-context"
+    },
+    "09160": {
+      "name": "Northwest Hills Planning Region",
+      "description": "Northwest Hills includes Torrington, Litchfield and small communities amid wooded hills. Dry weather can allow fires to spread near rural homes and roads, while summer heat affects residents and people working outdoors.",
+      "baseline": "NRI v1.20",
+      "population": {
+        "value": 114690,
+        "year": 2025,
+        "date": "July 1, 2025",
+        "sourceUrl": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+      },
+      "sources": [
+        {
+          "title": "U.S. Census Bureau population estimates (2025)",
+          "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+        },
+        {
+          "title": "Northwest Connecticut economic development strategy — industry employment",
+          "url": "https://www.nhcogct.gov/_files/ugd/0bc5be_56ba00f00cbc4711a524c2d2df9bd93c.pdf"
+        },
+        {
+          "title": "Exact NRI v1.20 baseline fields and recreated results",
+          "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet"
+        }
+      ],
+      "researchComparisons": [
+        {
+          "kind": "riskPercentile",
+          "hazard": "EXHT",
+          "value": 30.82851637764932,
+          "relation": "belowMedian"
+        },
+        {
+          "kind": "riskPercentile",
+          "hazard": "WFIR",
+          "value": 39.94910941475826,
+          "relation": "belowMedian"
+        }
+      ],
+      "sourceNote": "Population and local facts come from the cited sources. The description explains the place, rather than a fixed future scenario.",
+      "attribution": "Written from cited Census, regional planning and economic-development sources.",
+      "languageStyle": "plain-place-context"
+    },
+    "09170": {
+      "name": "South Central Connecticut Planning Region",
+      "description": "New Haven and the surrounding towns concentrate people, homes, hospitals and university buildings along Connecticut’s coast. Heat waves can affect a large urban population, while coastal storms put waterfront neighborhoods and businesses at risk.",
+      "baseline": "NRI v1.20",
+      "population": {
+        "value": 578741,
+        "year": 2025,
+        "date": "July 1, 2025",
+        "sourceUrl": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+      },
+      "sources": [
+        {
+          "title": "U.S. Census Bureau population estimates (2025)",
+          "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+        },
+        {
+          "title": "Economic Development Corporation of New Haven — local economic sectors",
+          "url": "https://www.edcnewhaven.com/key-sectors/manufacturing"
+        },
+        {
+          "title": "Exact NRI v1.20 baseline fields and recreated results",
+          "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet"
+        }
+      ],
+      "researchComparisons": [
+        {
+          "kind": "riskPercentile",
+          "hazard": "EXHT",
+          "value": 85.38856775850995,
+          "relation": "top25"
+        },
+        {
+          "kind": "riskPercentile",
+          "hazard": "WFIR",
+          "value": 41.221374045801525,
+          "relation": "belowMedian"
+        }
+      ],
+      "sourceNote": "Population and local facts come from the cited sources. The description explains the place, rather than a fixed future scenario.",
+      "attribution": "Written from cited Census, regional planning and economic-development sources.",
+      "languageStyle": "plain-place-context"
+    },
+    "09180": {
+      "name": "Southeastern Connecticut Planning Region",
+      "description": "New London, Groton and nearby communities have many homes and workplaces along the coast and tidal rivers. Coastal storms can threaten waterfront neighborhoods, docks and roads, while summer heat affects residents and visitors.",
+      "baseline": "NRI v1.20",
+      "population": {
+        "value": 284015,
+        "year": 2025,
+        "date": "July 1, 2025",
+        "sourceUrl": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+      },
+      "sources": [
+        {
+          "title": "U.S. Census Bureau population estimates (2025)",
+          "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+        },
+        {
+          "title": "Southeastern Connecticut regional plan — employment and economic base",
+          "url": "https://seccog.org/wp-content/uploads/2020/08/SCCOG_RWMP_final_adopted_071719.pdf"
+        },
+        {
+          "title": "Exact NRI v1.20 baseline fields and recreated results",
+          "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet"
+        }
+      ],
+      "researchComparisons": [
+        {
+          "kind": "riskPercentile",
+          "hazard": "EXHT",
+          "value": 71.25883108542068,
+          "relation": "aboveMedian"
+        },
+        {
+          "kind": "riskPercentile",
+          "hazard": "WFIR",
+          "value": 39.3765903307888,
+          "relation": "belowMedian"
+        }
+      ],
+      "sourceNote": "Population and local facts come from the cited sources. The description explains the place, rather than a fixed future scenario.",
+      "attribution": "Written from cited Census, regional planning and economic-development sources.",
+      "languageStyle": "plain-place-context"
+    },
+    "09190": {
+      "name": "Western Connecticut Planning Region",
+      "description": "Stamford, Norwalk, Danbury and their suburbs put a large population and a lot of homes and businesses in Western Connecticut. Summer heat can affect many people at once, while the region’s shoreline communities also face coastal storms.",
+      "baseline": "NRI v1.20",
+      "population": {
+        "value": 640482,
+        "year": 2025,
+        "date": "July 1, 2025",
+        "sourceUrl": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+      },
+      "sources": [
+        {
+          "title": "U.S. Census Bureau population estimates (2025)",
+          "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
+        },
+        {
+          "title": "Western Connecticut regional plan — economy",
+          "url": "https://westcog.org/wp-content/uploads/2020/07/ADOPTED_-2020-2030-WESTCOGPOCD.pdf"
+        },
+        {
+          "title": "Exact NRI v1.20 baseline fields and recreated results",
+          "url": "https://storage.googleapis.com/future-risk-index-results/future-risk-index/fri/counties/v20261111T211638Z/geoparquet/counties.parquet"
+        }
+      ],
+      "researchComparisons": [
+        {
+          "kind": "riskPercentile",
+          "hazard": "EXHT",
+          "value": 84.00770712909441,
+          "relation": "top25"
+        },
+        {
+          "kind": "riskPercentile",
+          "hazard": "WFIR",
+          "value": 46.24681933842239,
+          "relation": "belowMedian"
+        }
+      ],
+      "sourceNote": "Population and local facts come from the cited sources. The description explains the place, rather than a fixed future scenario.",
+      "attribution": "Written from cited Census, regional planning and economic-development sources.",
+      "languageStyle": "plain-place-context"
+    }
+  },
+  "languageStyle": "plain-place-context"
+}
