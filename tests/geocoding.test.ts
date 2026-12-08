@@ -4,7 +4,10 @@ import {
   censusVintage,
   parseCensusAddresses,
   parseCensusArea,
+  parsePhotonCompletions,
   searchPlaces,
+  splitAddress,
+  suggestAddresses,
 } from "../src/clients/geocoding";
 
 const census = (geographies: unknown) => ({ result: { geographies } });
@@ -232,4 +235,68 @@ test("short address queries do not call any remote geocoder", async (t) => {
   assert.deepEqual(await searchPlaces(" W "), []);
   assert.deepEqual(await searchPlaces("43"), []);
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+const photonStreet = (properties: Record<string, unknown>) => ({
+  type: "Feature",
+  geometry: { type: "Point", coordinates: [-87.9122, 42.3473] },
+  properties: { type: "street", countrycode: "US", ...properties },
+});
+
+test("Photon completions keep the typed house number and unit in front of Photon's street", () => {
+  assert.deepEqual(splitAddress("4318 Eastwood ave gurnee"), { number: "4318", unit: "", street: "Eastwood ave gurnee" });
+  assert.deepEqual(splitAddress("12B Main St Apt 4, Springfield"), { number: "12B", unit: "Apt 4", street: "Main St, Springfield" });
+  assert.deepEqual(splitAddress("W156N8480 Pilgrim #2"), { number: "W156N8480", unit: "#2", street: "Pilgrim" });
+  assert.deepEqual(splitAddress("1st Ave Ste Genevieve"), { number: "", unit: "", street: "1st Ave Ste Genevieve" });
+  const gurnee = photonStreet({ name: "Eastwood Avenue", city: "Gurnee", state: "Illinois", postcode: "60031" });
+  const [completion] = parsePhotonCompletions({ features: [gurnee] }, "4318 Eastwood");
+  assert.deepEqual(completion, {
+    id: "photon:4318 eastwood avenue, gurnee, il 60031",
+    label: "4318 Eastwood Avenue",
+    detail: "Gurnee, Illinois 60031",
+    text: "4318 Eastwood Avenue, Gurnee, IL 60031",
+    source: "Photon",
+  });
+  assert.equal("coordinates" in completion, false);
+  assert.equal(
+    parsePhotonCompletions({ features: [gurnee] }, "4318 Eastwood Ave Unit 2B gur")[0].text,
+    "4318 Eastwood Avenue Unit 2B, Gurnee, IL 60031",
+  );
+  const house = photonStreet({ type: "house", housenumber: "562", street: "Wilson Avenue", name: "Wilson Avenue", city: "New York", state: "New York", postcode: "11207" });
+  assert.equal(parsePhotonCompletions({ features: [house] }, "Wilson Ave Brooklyn")[0].text, "562 Wilson Avenue, New York, NY 11207");
+  assert.equal(parsePhotonCompletions({ features: [house] }, "560 Wilson Ave")[0].text, "560 Wilson Avenue, New York, NY 11207");
+  assert.deepEqual(
+    parsePhotonCompletions({ features: [
+      photonStreet({ name: "Rue Eastwood", countrycode: "CA", city: "Montréal" }),
+      photonStreet({ type: "house", name: "Eastwood Junior Academy", city: "Columbus" }),
+      photonStreet({ name: "Eastwood Avenue", city: "Gurnee", state: "Illinois", postcode: "60031;60048" }),
+      photonStreet({ name: "Eastwood Avenue", city: "Gurnee", state: "Illinois", postcode: "60031;60048" }),
+    ] }, "4318 Eastwood").map((item) => item.text),
+    ["4318 Eastwood Avenue, Gurnee, IL"],
+  );
+  assert.deepEqual(parsePhotonCompletions(null, "4318 Eastwood"), []);
+});
+
+test("Photon is asked for US streets without the house number; failures are errors, never cached", async (t) => {
+  const urls: URL[] = [];
+  let fail = true;
+  t.mock.method(globalThis, "fetch", async (input: URL) => {
+    urls.push(new URL(input));
+    if (fail) return new Response("busy", { status: 503 });
+    return Response.json({ features: [photonStreet({ name: "Eastwood Avenue", city: "Gurnee", state: "Illinois", postcode: "60031" })] });
+  });
+  await assert.rejects(suggestAddresses("4318 Eastwood Ave"), /unavailable/);
+  fail = false;
+  assert.equal((await suggestAddresses("4318 Eastwood Ave"))[0].text, "4318 Eastwood Avenue, Gurnee, IL 60031");
+  assert.equal((await suggestAddresses(" 4318 eastwood ave "))[0].text, "4318 Eastwood Avenue, Gurnee, IL 60031");
+  assert.equal(urls.length, 2);
+  assert.equal(urls[1].searchParams.get("q"), "Eastwood Ave");
+  assert.deepEqual(urls[1].searchParams.getAll("layer"), ["house", "street"]);
+  assert.ok(urls[1].searchParams.get("bbox"));
+  assert.deepEqual(await suggestAddresses("4318 Ea"), []);
+  assert.equal(urls.length, 2);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(suggestAddresses("4318 Eastwood Dr", controller.signal), { name: "AbortError" });
+  assert.equal(urls.length, 2);
 });

@@ -11,3 +11,4 @@
 .location-options p:empty { display: none; }
 .location-options p, .location-options .location-attribution { margin: 0; padding: 8px 12px; font-size: 12px; }
 .location-attribution a { color: inherit; text-decoration: underline; }
+.location-options .location-completion small { font-style: italic; }

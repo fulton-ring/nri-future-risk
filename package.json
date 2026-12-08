@@ -8,7 +8,7 @@
     "build": "node scripts/build_version_pages.mjs && vite build && tsc -b && node scripts/prepare_static.mjs && node scripts/check_static.mjs",
     "lint": "eslint .",
     "preview": "vite preview --config scripts/preview.config.mjs",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --tsconfig tsconfig.app.json --test tests/*.test.ts",
     "build:cloudflare": "VITE_BASE_PATH=/ VITE_DATA_RELEASE=analysis-preview npm run build && node scripts/prepare_pages.mjs"
   },
   "dependencies": {
@@ -48,6 +48,7 @@
     "eslint-plugin-react-hooks": "^5.0.0",
     "eslint-plugin-react-refresh": "^0.4.18",
     "globals": "^15.14.0",
+    "happy-dom": "^21.0.4",
     "pbf": "^5.1.2",
     "tsx": "^4.23.15",
     "typescript": "~5.7.2",
