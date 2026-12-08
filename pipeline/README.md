@@ -218,37 +218,44 @@ All data belongs to the explicit **`future-risk-index`** collection, separate fr
 catalog.json
 future-risk-index/
   catalog.json
-  fri/counties/VERSION/
+  fri/counties/VERSION/        # tracts/ has the same shape
     collection.json
     geoparquet/counties.parquet
     metadata/                 # report, provenance, validation, original-source inventory
-    prepared/                 # exact snapshot, weights, fuel shares, baseline and geometry
     originals/                # original FEMA workbook
-  loca2/loca2/VERSION/
+  fri/model-inputs/VERSION/
+    collection.json
+    counties/                 # exact weights, area IDs, fuel shares (and snapshot for v1.19)
+    tracts/
+  loca2/raw-daily/VERSION/
+    collection.json
+    netcdf/                   # original daily LOCA2 tasmin downloads
+    metadata/
+  loca2/prepared-histograms/VERSION/
     collection.json
     zarr/                     # five exact prepared LOCA2 histogram stores
-    netcdf/                   # original LOCA2 downloads
-    metadata/
-  nex-gddp-cmip6/nex-gddp-cmip6/VERSION/
-    collection.json
+  nex-gddp-cmip6/raw-daily/VERSION/
+    netcdf/                   # original daily NEX downloads, one file per variable and year
+  nex-gddp-cmip6/prepared-monthly-means/VERSION/
     zarr/                     # four prepared temperature/precipitation stores
-    netcdf/                   # original annual NEX downloads
-    metadata/
-  nex-gddp-fwi/nex-gddp-fwi/VERSION/
-    collection.json
+  nex-gddp-fwi/raw-annual/VERSION/
+    netcdf/                   # original annual FWI downloads, one file per year
+  nex-gddp-fwi/prepared-annual/VERSION/
     zarr/                     # five prepared annual FWI stores
-    netcdf/                   # original annual FWI downloads
-    metadata/
-  landfire/landfire/VERSION/
-    collection.json
+  landfire/fbfm40/VERSION/
     geotiff/
-    metadata/
   census-boundaries/counties/VERSION/
     collection.json
     originals/                # original Census boundary archive
     metadata/
 _releases/VERSION.json        # immutable inventory and completion record
 ```
+
+Raw source files and the arrays prepared from them are separate files of the same dataset, and
+prepared collections link to their raw collection with `derived_from`. Versions published before
+this split keep their original combined paths (`loca2/loca2/`, `nex-gddp-cmip6/nex-gddp-cmip6/`,
+`nex-gddp-fwi/nex-gddp-fwi/`, `landfire/landfire/` and `fri/*/VERSION/prepared/`), because
+release manifests and review receipts pin their bytes.
 
 The hierarchy matches the existing HIFLD collection: collection → dataset → logical file → version → formats/assets. Each actual source dataset has its own catalog; `fri` is the derived dataset. The leaf `collection.json` lists the physical assets for that logical file version. Original files are copied from the verified acquisition cache into the same versioned dataset paths as their prepared arrays.
 
@@ -333,6 +340,26 @@ every asset entry and checksum, writes with generation preconditions and records
 `sha256` object metadata. Version documents recorded by `_releases/*.json` or a committed
 `releases/reviews/*/*.json` manifest are reported and skipped, because staging verifies their
 exact bytes. A second run reports no changes. `--root DIR` runs against a local copy.
+
+## Split raw/prepared layout migration
+
+`fri_pipeline.layout_migrate` gives the already published `v20261109T201655Z` source files and
+`v20261111T211638Z` model inputs their split-layout paths without new version IDs. It copies
+objects server-side in the same bucket, verifies size, CRC32C, MD5 and the SHA-256 recorded by
+the release manifests, and creates new version `collection.json`/`README.md`/`AGENTS.md` files
+that link `derived_from` the pinned originals. It then creates file catalogs, relinks the
+dataset catalogs to only the new files and writes `_releases/VERSION-split-layout.json`
+supplements listing every new object. New objects use `if_generation_match=0`; only dataset
+catalogs and their guides are replaced, conditional on the generation read. Originals,
+`_releases/VERSION.json` and every pinned version document are never written. Rerunning is a
+no-op. `--anonymous` previews the public bucket without credentials.
+
+```bash
+uv run --directory pipeline --frozen python -m fri_pipeline.layout_migrate \
+  --results-uri gs://future-risk-index-results --dry-run --anonymous
+uv run --directory pipeline --frozen python -m fri_pipeline.layout_migrate \
+  --results-uri gs://future-risk-index-results
+```
 
 ## County explanation sidecars
 

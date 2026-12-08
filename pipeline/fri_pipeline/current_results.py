@@ -10,6 +10,11 @@ from .results import asset
 from .snapshot import sha256
 
 
+def input_media_type(name: str) -> str:
+    suffix = Path(name).suffix
+    return {".json": "application/json", ".csv": "text/csv"}.get(suffix, "application/octet-stream")
+
+
 def validate_version(value: str) -> str:
     if not re.fullmatch(r"v[0-9A-Za-z-]{1,62}", value):
         raise ValueError("Expected a version ID without path separators")
@@ -161,6 +166,7 @@ def write_catalog(root: Path, version: str, records: dict):
             "Derived results credit FEMA, Public Environmental Data Partners and Fulton Ring.\n"
         )
         navigation.append({"rel": "license", "href": "LICENSE.md", "type": "text/markdown"})
+        navigation += record.get("links", [])
         producer = record.get("producer") or (
             {"name": "FEMA", "url": "https://www.fema.gov"}
             if dataset == "nri"
@@ -236,19 +242,24 @@ def write_catalog(root: Path, version: str, records: dict):
     validate_catalog_tree(root)
 
 
-def validate_catalog_tree(root: Path):
-    """Validate the pinned official schema and every local navigation/asset target."""
+def portolan_validator():
+    """The official Portolan schema, checked against the checksum pinned by the contract."""
     import jsonschema
 
     from .snapshot import ROOT
 
-    root = Path(root).resolve()
     schema_path = ROOT / "pipeline/reference/portolan-v0.2.0.schema.json"
     contract = json.loads((ROOT / "pipeline/reference/current-contract.json").read_text())
     if sha256(schema_path) != contract["portolanSchemaSha256"]:
         raise ValueError("Portolan schema checksum mismatch")
     schema = json.loads(schema_path.read_text())
-    validator = jsonschema.validators.validator_for(schema)(schema)
+    return jsonschema.validators.validator_for(schema)(schema)
+
+
+def validate_catalog_tree(root: Path):
+    """Validate the pinned official schema and every local navigation/asset target."""
+    root = Path(root).resolve()
+    validator = portolan_validator()
     paths = [*root.rglob("catalog.json"), *root.rglob("collection.json")]
     for path in paths:
         value = json.loads(path.read_text())

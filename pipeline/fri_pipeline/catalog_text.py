@@ -41,7 +41,8 @@ DATASETS = {
             "v1.19 county reconstruction; the NRI v1.20 county and tract recalculation is under "
             "review. Baseline exposure, population, social vulnerability and community "
             "resilience stay fixed, so the results do not model growth, development or "
-            "adaptation."
+            "adaptation. The exact weights, area IDs and fuel shares behind each calculation "
+            "are kept as model inputs."
         ),
         "files": {
             "counties": {
@@ -69,6 +70,18 @@ DATASETS = {
                     "county-fitted exponent. Projected risk scores rank supported contiguous US "
                     "tracts within each scenario; tracts outside the contiguous US keep their "
                     "baselines without future projections."
+                ),
+            },
+            "model-inputs": {
+                "title": "Future Risk Index — model inputs",
+                "description": (
+                    "Exact prepared inputs of a Future Risk Index calculation, kept so it can be "
+                    "repeated without rebuilding them: sparse county and census tract weights "
+                    "onto the NEX-GDDP-CMIP6 and LOCA2 grids (0.25-degree boxes), the area IDs "
+                    "in weight-row order, county LANDFIRE fuel shares and, for NRI v1.19 "
+                    "reconstructions, the complete prepared climate snapshot. Each version "
+                    "matches the county and tract results version that used it, with county "
+                    "and tract inputs in separate counties/ and tracts/ folders."
                 ),
             },
         },
@@ -144,44 +157,153 @@ DATASETS = {
         "title": "LOCA2 daily minimum temperature (MPI-ESM1-2-HR)",
         "description": (
             "Daily minimum near-surface air temperature (tasmin) from LOCA2 statistically "
-            "downscaled CMIP6 projections at 1/16 degree for MPI-ESM1-2-HR (r1i1p1f1). Each "
-            "version keeps the seven raw daily source NetCDF files from UC San Diego "
-            "(historical 1950–2014; SSP2-4.5 and SSP5-8.5 2015–2100) and five Zarr stores of "
-            "prepared daily-minimum-temperature histograms, one per scenario and period "
-            "(1976–2005, 2036–2065 and 2070–2099), counting days per 0.1 °C bin for 220,047 "
-            "grid cells. The Future Risk Index uses the histograms for extreme heat: future days "
-            "above the historical 95th or 99th percentile and a 23.07 °C floor, weighted to "
-            "counties and tracts with 0.25-degree boxes."
+            "downscaled CMIP6 projections at 1/16 degree for MPI-ESM1-2-HR (r1i1p1f1), in two "
+            "files: the raw daily source NetCDF files from UC San Diego and the prepared "
+            "daily-minimum-temperature histograms computed from them for 220,047 grid cells. "
+            "The Future Risk Index uses the histograms for extreme heat: future days above the "
+            "historical 95th or 99th percentile and a 23.07 °C floor, weighted to counties and "
+            "tracts with 0.25-degree boxes."
         ),
+        "files": {
+            "raw-daily": {
+                "title": "LOCA2 daily minimum temperature — raw daily NetCDF",
+                "description": (
+                    "The seven raw daily tasmin source NetCDF files for MPI-ESM1-2-HR "
+                    "(r1i1p1f1) at 1/16 degree, exactly as downloaded from UC San Diego: "
+                    "historical 1950–2014 and SSP2-4.5 and SSP5-8.5 2015–2100, in files of up "
+                    "to 65 years. Each file keeps its original URL, size and SHA-256. The "
+                    "prepared histograms of the same version are computed from these files."
+                ),
+            },
+            "prepared-histograms": {
+                "title": "LOCA2 daily minimum temperature — prepared histograms",
+                "description": (
+                    "Five Zarr stores of prepared daily-minimum-temperature histograms computed "
+                    "from the raw daily LOCA2 files, one per scenario and period (historical "
+                    "1976–2005; SSP2-4.5 and SSP5-8.5 2036–2065 and 2070–2099), counting days "
+                    "per 0.1 °C bin for 220,047 grid cells plus a final no-data row. They are "
+                    "lossless copies of the arrays the Future Risk Index used for extreme heat."
+                ),
+            },
+            "loca2": {
+                "title": "LOCA2 daily minimum temperature (MPI-ESM1-2-HR)",
+                "description": (
+                    "Daily minimum near-surface air temperature (tasmin) from LOCA2 "
+                    "statistically downscaled CMIP6 projections at 1/16 degree for "
+                    "MPI-ESM1-2-HR (r1i1p1f1). Each version keeps the seven raw daily source "
+                    "NetCDF files from UC San Diego (historical 1950–2014; SSP2-4.5 and SSP5-8.5 "
+                    "2015–2100) and five Zarr stores of prepared daily-minimum-temperature "
+                    "histograms, one per scenario and period (1976–2005, 2036–2065 and "
+                    "2070–2099), counting days per 0.1 °C bin for 220,047 grid cells. The Future "
+                    "Risk Index uses the histograms for extreme heat: future days above the "
+                    "historical 95th or 99th percentile and a 23.07 °C floor, weighted to "
+                    "counties and tracts with 0.25-degree boxes."
+                ),
+            },
+        },
     },
     "nex-gddp-cmip6": {
         "title": "NASA NEX-GDDP-CMIP6 temperature and precipitation (MPI-ESM1-2-HR)",
         "description": (
             "Daily near-surface air temperature (tas) and precipitation (pr) from NASA Earth "
             "Exchange Global Daily Downscaled Projections (NEX-GDDP-CMIP6 v2.0, 0.25 degree) "
-            "for MPI-ESM1-2-HR (r1i1p1f1). Each version keeps the raw daily source NetCDF "
-            "files from NASA's public AWS bucket, one per variable, scenario and year "
-            "(historical 1950–2014; SSP2-4.5 and SSP5-8.5 2015–2100), and four Zarr stores of "
-            "prepared monthly means (°C and mm/day) for 1950–2100, one per variable and "
-            "scenario, over 13,737 grid cells. The Future Risk Index uses the monthly means for "
-            "drought: a three-month SPEI from Thornthwaite potential evapotranspiration, "
-            "counting every day of a month at or below −1.6 as a drought day and comparing "
-            "future rates with 1985–2014."
+            "for MPI-ESM1-2-HR (r1i1p1f1), in two files: the raw daily source NetCDF files "
+            "from NASA's public AWS bucket and the prepared monthly means computed from them "
+            "for 13,737 grid cells. The Future Risk Index uses the monthly means for drought: "
+            "a three-month SPEI from Thornthwaite potential evapotranspiration, counting every "
+            "day of a month at or below −1.6 as a drought day and comparing future rates with "
+            "1985–2014."
         ),
+        "files": {
+            "raw-daily": {
+                "title": "NEX-GDDP-CMIP6 temperature and precipitation — raw daily NetCDF",
+                "description": (
+                    "The raw daily source NetCDF files of near-surface air temperature (tas) "
+                    "and precipitation (pr) from NEX-GDDP-CMIP6 v2.0 at 0.25 degree for "
+                    "MPI-ESM1-2-HR (r1i1p1f1), exactly as downloaded from NASA's public AWS "
+                    "bucket: one global file of 365 or 366 days per variable, scenario and year "
+                    "(historical 1950–2014; SSP2-4.5 and SSP5-8.5 2015–2100). Each file keeps "
+                    "its original URL, size and SHA-256. The prepared monthly means of the same "
+                    "version are computed from these files."
+                ),
+            },
+            "prepared-monthly-means": {
+                "title": "NEX-GDDP-CMIP6 temperature and precipitation — prepared monthly means",
+                "description": (
+                    "Four Zarr stores of prepared monthly mean temperature (°C) and "
+                    "precipitation (mm/day) for January 1950 to December 2100, one per variable "
+                    "and scenario (historical joined to SSP2-4.5 or SSP5-8.5), over 13,737 grid "
+                    "cells, computed from the raw daily NEX-GDDP-CMIP6 files. They are lossless "
+                    "copies of the arrays the Future Risk Index used for drought."
+                ),
+            },
+            "nex-gddp-cmip6": {
+                "title": "NASA NEX-GDDP-CMIP6 temperature and precipitation (MPI-ESM1-2-HR)",
+                "description": (
+                    "Daily near-surface air temperature (tas) and precipitation (pr) from NASA "
+                    "Earth Exchange Global Daily Downscaled Projections (NEX-GDDP-CMIP6 v2.0, "
+                    "0.25 degree) for MPI-ESM1-2-HR (r1i1p1f1). Each version keeps the raw daily "
+                    "source NetCDF files from NASA's public AWS bucket, one per variable, "
+                    "scenario and year (historical 1950–2014; SSP2-4.5 and SSP5-8.5 2015–2100), "
+                    "and four Zarr stores of prepared monthly means (°C and mm/day) for "
+                    "1950–2100, one per variable and scenario, over 13,737 grid cells. The "
+                    "Future Risk Index uses the monthly means for drought: a three-month SPEI "
+                    "from Thornthwaite potential evapotranspiration, counting every day of a "
+                    "month at or below −1.6 as a drought day and comparing future rates with "
+                    "1985–2014."
+                ),
+            },
+        },
     },
     "nex-gddp-fwi": {
         "title": "NASA NEX-GDDP-CMIP6 fire weather index (FWI)",
         "description": (
             "Yearly fire weather index (FWI) metrics from NASA's NEX-GDDP-CMIP6 impacts archive "
-            "(data.nas.nasa.gov/gddpimpact), as multi-model ensemble percentiles. Each version "
-            "keeps the raw yearly source NetCDF files (historical 1976–2005; SSP2-4.5 and "
-            "SSP5-8.5 2036–2065 and 2070–2099) and five Zarr stores of prepared annual FWI "
-            "values, one per scenario and period, over 13,737 grid cells. Current versions use "
-            "the ensemble 50th percentile (MME50) annual mean with all 30 years per period, "
-            "while the October 2026 analysis version used MME75 without 19 years then missing "
-            "from NASA's catalog. The Future Risk Index raises the ratio of future to historical "
-            "county FWI to a fitted exponent (gamma) for its wildfire multiplier."
+            "(data.nas.nasa.gov/gddpimpact), as multi-model ensemble percentiles, in two files: "
+            "the raw annual source NetCDF files and the prepared annual FWI values computed "
+            "from them for 13,737 grid cells. The Future Risk Index raises the ratio of future "
+            "to historical county FWI to a fitted exponent (gamma) for its wildfire multiplier."
         ),
+        "files": {
+            "raw-annual": {
+                "title": "NEX-GDDP-CMIP6 fire weather index — raw annual NetCDF",
+                "description": (
+                    "The raw annual fire weather index source NetCDF files from NASA's "
+                    "NEX-GDDP-CMIP6 impacts archive (data.nas.nasa.gov/gddpimpact): one global "
+                    "0.25-degree file of yearly FWI metrics per scenario and year, for "
+                    "historical 1976–2005 and SSP2-4.5 and SSP5-8.5 2036–2065 and 2070–2099. "
+                    "Current versions keep the ensemble 50th percentile (MME50) files. Each "
+                    "file keeps its original URL, size and SHA-256."
+                ),
+            },
+            "prepared-annual": {
+                "title": "NEX-GDDP-CMIP6 fire weather index — prepared annual values",
+                "description": (
+                    "Five Zarr stores of prepared annual fire weather index values computed "
+                    "from the raw annual NetCDF files, one per scenario and period (historical "
+                    "1976–2005; SSP2-4.5 and SSP5-8.5 2036–2065 and 2070–2099), over 13,737 grid "
+                    "cells. Current versions use the MME50 annual mean with all 30 years per "
+                    "period. They are lossless copies of the arrays the Future Risk Index used "
+                    "for its wildfire multiplier."
+                ),
+            },
+            "nex-gddp-fwi": {
+                "title": "NASA NEX-GDDP-CMIP6 fire weather index (FWI)",
+                "description": (
+                    "Yearly fire weather index (FWI) metrics from NASA's NEX-GDDP-CMIP6 impacts "
+                    "archive (data.nas.nasa.gov/gddpimpact), as multi-model ensemble "
+                    "percentiles. Each version keeps the raw yearly source NetCDF files "
+                    "(historical 1976–2005; SSP2-4.5 and SSP5-8.5 2036–2065 and 2070–2099) and "
+                    "five Zarr stores of prepared annual FWI values, one per scenario and "
+                    "period, over 13,737 grid cells. Current versions use the ensemble 50th "
+                    "percentile (MME50) annual mean with all 30 years per period, while the "
+                    "October 2026 analysis version used MME75 without 19 years then missing "
+                    "from NASA's catalog. The Future Risk Index raises the ratio of future to "
+                    "historical county FWI to a fitted exponent (gamma) for its wildfire "
+                    "multiplier."
+                ),
+            },
+        },
     },
     "landfire": {
         "title": "LANDFIRE 2022 fuel models (FBFM40)",
@@ -192,14 +314,90 @@ DATASETS = {
             "burnable shares from these tiles as controls and weights in the regression that "
             "fits its wildfire exponent (gamma)."
         ),
+        "files": {
+            "fbfm40": {
+                "title": "LANDFIRE 2022 fuel models (FBFM40) — GeoTIFF tiles",
+                "description": (
+                    "Four 500 m GeoTIFF tiles in EPSG:5070 covering the contiguous US with "
+                    "LANDFIRE 2022 (LF2022) Scott and Burgan 40 fire behavior fuel model codes, "
+                    "exactly as exported from the USGS LANDFIRE image service. Each tile keeps "
+                    "its original request URL, size and SHA-256. County fuel shares in the "
+                    "Future Risk Index model inputs are calculated from these tiles."
+                ),
+            },
+            "landfire": {
+                "title": "LANDFIRE 2022 fuel models (FBFM40)",
+                "description": (
+                    "LANDFIRE 2022 (LF2022) Scott and Burgan 40 fire behavior fuel models "
+                    "(FBFM40) for the contiguous US, exported from the USGS LANDFIRE image "
+                    "service as four 500 m GeoTIFF tiles in EPSG:5070. The Future Risk Index "
+                    "calculates county fuel-type and burnable shares from these tiles as "
+                    "controls and weights in the regression that fits its wildfire exponent "
+                    "(gamma)."
+                ),
+            },
+        },
     },
 }
+
+LEGACY_FILES = {
+    "loca2": "loca2",
+    "nex-gddp-cmip6": "nex-gddp-cmip6",
+    "nex-gddp-fwi": "nex-gddp-fwi",
+    "landfire": "landfire",
+}
+
+COPIED_VERSIONS = {
+    **{
+        f"{COLLECTION}/{dataset}/{file}/v20261109T201655Z": (
+            (f"{COLLECTION}/{dataset}/{LEGACY_FILES[dataset]}/v20261109T201655Z",),
+            ("_releases/v20261109T201655Z.json",),
+        )
+        for dataset, file in (
+            ("loca2", "raw-daily"),
+            ("loca2", "prepared-histograms"),
+            ("nex-gddp-cmip6", "raw-daily"),
+            ("nex-gddp-cmip6", "prepared-monthly-means"),
+            ("nex-gddp-fwi", "raw-annual"),
+            ("nex-gddp-fwi", "prepared-annual"),
+            ("landfire", "fbfm40"),
+        )
+    },
+    f"{COLLECTION}/fri/model-inputs/v20261111T211638Z": (
+        (
+            f"{COLLECTION}/fri/counties/v20261111T211638Z",
+            f"{COLLECTION}/fri/tracts/v20261111T211638Z",
+        ),
+        (
+            "_releases/v20261111T211638Z.json",
+            "releases/reviews/fri-v120-20261111211638/public-review.json",
+            "releases/reviews/fri-v120-20261111211638/result-manifest.json",
+        ),
+    ),
+}
+
+
+def copied_version_note(sources, manifests) -> str:
+    return (
+        "Its files are server-side copies, verified by checksum, of files first published in "
+        + " and ".join(sources)
+        + ", which remain unchanged at their original paths; "
+        + ("that collection is" if len(sources) == 1 else "those collections are")
+        + " pinned by "
+        + ", ".join(manifests)
+        + "."
+    )
+
 
 VERSION_NOTES = {
     "future-risk-index/fri/counties/v20241205T000000Z": (
         "This version is FEMA's December 2024 Future Risk Index archive (NRI v1.19 baseline), "
         "published without recalculation."
     ),
+    **{
+        identity: copied_version_note(sources, manifests)
+        for identity, (sources, manifests) in COPIED_VERSIONS.items()
+    },
 }
 
 
@@ -222,6 +420,22 @@ def prepared_asset_title(name: str) -> str:
 
 def source_asset_title(filename: str) -> str:
     return f"{filename} (raw source file)"
+
+
+MODEL_INPUTS = {
+    "loca2_weights.npz": "LOCA2 grid weights",
+    "nex_weights.npz": "NEX-GDDP-CMIP6 grid weights",
+    "area_ids.json": "area IDs in weight-row order",
+    "fuel_shares.csv": "LANDFIRE fuel shares",
+}
+LEVELS = {"counties": "County", "tracts": "Census tract"}
+
+
+def model_input_title(level: str, filename: str) -> str:
+    """Title for a prepared weight, ID or fuel-share input; other snapshot files keep their name."""
+    if filename in MODEL_INPUTS:
+        return f"{LEVELS[level]} {MODEL_INPUTS[filename]} ({filename})"
+    return f"{LEVELS[level]} prepared input {filename}"
 
 
 def dataset_text(dataset: str) -> dict:

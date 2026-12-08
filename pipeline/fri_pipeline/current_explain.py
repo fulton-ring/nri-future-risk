@@ -85,6 +85,12 @@ def explain_current(verified, weights, ids, expected, unsupported_ids, contract_
     return result
 
 
+def model_input(files, version, level, name):
+    """Split-layout runs keep inputs in fri/model-inputs; earlier versions in prepared/."""
+    key = f"future-risk-index/fri/model-inputs/{version}/{level}/{name}"
+    return key if key in files else f"prepared/{name}"
+
+
 def execute(results_uri, version, manifest_sha256, work):
     from google.cloud import storage
 
@@ -116,7 +122,7 @@ def execute(results_uri, version, manifest_sha256, work):
         fingerprints = {}
 
         def fetch(relative, folder=folder, level=level, fingerprints=fingerprints):
-            key = f"{folder}/{relative}"
+            key = relative if relative.startswith("future-risk-index/") else f"{folder}/{relative}"
             pinned = package["files"][key]
             path = work / level / relative
             download(f"{origin}/{key}", path, pinned["sha256"])
@@ -125,8 +131,12 @@ def execute(results_uri, version, manifest_sha256, work):
             fingerprints[relative] = {"uri": f"{origin}/{key}", **pinned}
             return path
 
-        weights = sparse.load_npz(fetch("prepared/loca2_weights.npz")).tocsr()
-        ids = json.loads(fetch("prepared/area_ids.json").read_text())
+        weights = sparse.load_npz(
+            fetch(model_input(package["files"], version, level, "loca2_weights.npz"))
+        ).tocsr()
+        ids = json.loads(
+            fetch(model_input(package["files"], version, level, "area_ids.json")).read_text()
+        )
         validation = json.loads(fetch("metadata/validation.json").read_text())
         source_path = fetch(f"geoparquet/{level}.parquet")
         # Geometry is unnecessary for diagnostics; read only identifiers and published HMs.

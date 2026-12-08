@@ -15,7 +15,13 @@ from google.cloud import storage
 from scipy import sparse
 
 from .candidate import write_json
-from .results import COLLECTION, DATASET_FILES, build_results, render_catalog
+from .results import (
+    COLLECTION,
+    DATASET_FILES,
+    LEGACY_DATASET_FILES,
+    build_results,
+    render_catalog,
+)
 from .snapshot import Snapshot, sha256
 from .storage import download, fetch_candidate, fetch_snapshot, split_prefix, split_uri
 
@@ -42,14 +48,8 @@ def stage_cloud(
         check_approval(package, approved_candidate)
         if package["version"] != version or not re.fullmatch(r"v[0-9A-Za-z-]{1,62}", version):
             raise ValueError("Version identity mismatch")
-        dataset_files = package["datasetFiles"]
-        if not dataset_files or any(
-            DATASET_FILES.get(slug) != file for slug, file in dataset_files.items()
-        ):
-            raise ValueError("Unrecognized dataset/file identity")
-        prefixes = [
-            f"{COLLECTION}/{slug}/{file}/{version}/" for slug, file in dataset_files.items()
-        ]
+        pairs = dataset_file_pairs(package["datasetFiles"])
+        prefixes = [f"{COLLECTION}/{slug}/{file}/{version}/" for slug, file in pairs]
         copies = {
             name: spec
             for name, spec in package["files"].items()
@@ -68,12 +68,12 @@ def stage_cloud(
             list(pool.map(copy, copies.items()))
         # Parent indexes contain only versions already staged plus this approved version.
         records = {}
-        for slug, file in dataset_files.items():
+        for slug, file in pairs:
             key = f"{COLLECTION}/{slug}/{file}/{version}/collection.json"
-            path = root / f"{slug}.json"
+            path = root / f"{slug}-{file}.json"
             download(f"{results_uri.rstrip('/')}/{key}", path, package["files"][key]["sha256"])
             doc = json.loads(path.read_text())
-            records[slug] = {
+            records[(slug, file)] = {
                 "file": file,
                 "title": doc["title"],
                 "assets": doc["assets"],
@@ -115,6 +115,23 @@ def stage_cloud(
             "stagingUri": f"{staging_uri.rstrip('/')}/{COLLECTION}/",
             "manifestSha256": manifest_sha,
         }
+
+
+def dataset_file_pairs(dataset_files: dict) -> list:
+    """Split-layout packages list files per dataset; earlier versions name one file each."""
+    pairs = []
+    for slug, files in (dataset_files or {}).items():
+        if isinstance(files, str):
+            if LEGACY_DATASET_FILES.get(slug) != files:
+                raise ValueError("Unrecognized dataset/file identity")
+            pairs.append((slug, files))
+        elif files and set(files) <= DATASET_FILES.get(slug, set()):
+            pairs.extend((slug, file) for file in files)
+        else:
+            raise ValueError("Unrecognized dataset/file identity")
+    if not pairs:
+        raise ValueError("Unrecognized dataset/file identity")
+    return pairs
 
 
 def copy_verified(client, source_uri: str, target_uri: str, spec: dict):

@@ -26,7 +26,26 @@ FILE_EXTENSION = "https://stac-extensions.github.io/file/v2.1.0/schema.json"
 VERSION_EXTENSION = "https://stac-extensions.github.io/version/v1.2.0/schema.json"
 TABLE_EXTENSION = "https://stac-extensions.github.io/table/v1.2.0/schema.json"
 
+RAW_FILES = {
+    "fri": "counties",
+    "loca2": "raw-daily",
+    "nex-gddp-cmip6": "raw-daily",
+    "nex-gddp-fwi": "raw-annual",
+    "landfire": "fbfm40",
+    "census-boundaries": "counties",
+}
+PREPARED_FILES = {
+    "loca2": "prepared-histograms",
+    "nex-gddp-cmip6": "prepared-monthly-means",
+    "nex-gddp-fwi": "prepared-annual",
+}
+MODEL_INPUTS = "model-inputs"
 DATASET_FILES = {
+    slug: {raw, *filter(None, [PREPARED_FILES.get(slug), slug == "fri" and MODEL_INPUTS])}
+    for slug, raw in RAW_FILES.items()
+}
+# Versions published before raw and prepared files were split keep one file per dataset.
+LEGACY_DATASET_FILES = {
     "fri": "counties",
     "loca2": "loca2",
     "nex-gddp-cmip6": "nex-gddp-cmip6",
@@ -108,15 +127,14 @@ def build_results(
         ):
             raise ValueError("Original source inventory differs from the input snapshot")
     county_dir = output / COLLECTION / "fri/counties" / version
-    inputs_dir = county_dir
+    inputs_dir = output / COLLECTION / "fri" / MODEL_INPUTS / version
     if county_dir.exists() or inputs_dir.exists():
         raise ValueError("Result versions are immutable; choose an empty version")
     for folder in (
         county_dir / "metadata",
         county_dir / "geoparquet",
         inputs_dir / "metadata",
-        inputs_dir / "prepared",
-        inputs_dir / "zarr",
+        inputs_dir / "counties",
     ):
         folder.mkdir(parents=True, exist_ok=True)
     master = read_master()
@@ -237,29 +255,36 @@ def build_results(
             "columns": columns,
         },
     )
-    source_assets = county_assets
+    source_assets = {}
     datasets = {
-        "fri": {
+        ("fri", "counties"): {
             "file": "counties",
             "title": file_text("fri", "counties")["title"],
             "assets": county_assets,
             "bbox": frame.total_bounds.tolist(),
             "columns": columns,
-        }
+        },
+        ("fri", MODEL_INPUTS): {
+            "file": MODEL_INPUTS,
+            "title": file_text("fri", MODEL_INPUTS)["title"],
+            "assets": source_assets,
+            "bbox": frame.total_bounds.tolist(),
+            "columns": [],
+        },
     }
 
-    def dataset_record(slug):
-        if slug not in datasets:
-            datasets[slug] = {
-                "file": DATASET_FILES[slug],
-                "title": file_text(slug, DATASET_FILES[slug])["title"],
+    def dataset_record(slug, file):
+        if (slug, file) not in datasets:
+            datasets[(slug, file)] = {
+                "file": file,
+                "title": file_text(slug, file)["title"],
                 "assets": {},
                 "bbox": [-180, -90, 180, 90],
                 "columns": [],
             }
-        return datasets[slug]
+        return datasets[(slug, file)]
 
-    prepared = inputs_dir / "prepared"
+    prepared = inputs_dir / "counties"
     shutil.copyfile(snapshot.path, prepared / "snapshot.json")
     source_assets["prepared-snapshot"] = asset(
         prepared / "snapshot.json",
@@ -294,7 +319,7 @@ def build_results(
                 if name.startswith("fwi_")
                 else "nex-gddp-cmip6"
             )
-            record = dataset_record(slug)
+            record = dataset_record(slug, PREPARED_FILES[slug])
             dataset_dir = output / COLLECTION / slug / record["file"] / version
             store = dataset_dir / "zarr" / f"{name}.zarr"
             store.parent.mkdir(parents=True, exist_ok=True)
@@ -336,8 +361,11 @@ def build_results(
             "LOCA2 source cell centers in weight-column order",
             "text/csv",
         )
+    shutil.copyfile(
+        county_dir / "metadata/provenance.json", inputs_dir / "metadata/provenance.json"
+    )
     source_assets["provenance"] = asset(
-        county_dir / "metadata/provenance.json",
+        inputs_dir / "metadata/provenance.json",
         inputs_dir,
         "Acquisition and computation provenance",
         "application/json",
@@ -349,7 +377,7 @@ def build_results(
         if source["url"] != item["sourceUrl"]:
             raise ValueError("Original source URL differs from the input snapshot")
         slug = source_dataset(source["url"])
-        record = dataset_record(slug)
+        record = dataset_record(slug, RAW_FILES[slug])
         dataset_dir = output / COLLECTION / slug / record["file"] / version
         filename = Path(item["href"]).name
         if ".." in Path(item["href"]).parts or not item["href"].startswith("originals/"):
@@ -389,8 +417,17 @@ def build_results(
         "application/json",
         ("metadata",),
     )
-    for slug, record in datasets.items():
-        dataset_dir = output / COLLECTION / slug / record["file"] / version
+    for (slug, file), record in datasets.items():
+        if file in PREPARED_FILES.values() and (slug, RAW_FILES[slug]) in datasets:
+            record["links"] = [
+                {
+                    "rel": "derived_from",
+                    "href": f"../../{RAW_FILES[slug]}/{version}/collection.json",
+                    "type": "application/json",
+                    "title": file_text(slug, RAW_FILES[slug])["title"],
+                }
+            ]
+        dataset_dir = output / COLLECTION / slug / file / version
         (dataset_dir / "metadata").mkdir(parents=True, exist_ok=True)
         if slug != "fri":
             preview = dataset_dir / "metadata/analysis-counties.png"
@@ -408,7 +445,9 @@ def build_results(
                 **file_text(slug, record["file"]),
                 "provider": "Public Environmental Data Partners and Fulton Ring",
                 "sources": [
-                    source for source in recorded.values() if source_dataset(source["url"]) == slug
+                    source
+                    for source in recorded.values()
+                    if file == MODEL_INPUTS or source_dataset(source["url"]) == slug
                 ],
                 "analysisPolicy": meta.get("analysis"),
                 "originalRunSha256": sha256(source_manifest),
@@ -422,12 +461,12 @@ def build_results(
     collection["links"].extend(
         {
             "rel": "derived_from",
-            "href": f"../../../{slug}/{record['file']}/{version}/collection.json",
+            "href": f"../../../{slug}/{file}/{version}/collection.json",
             "type": "application/json",
             "title": record["title"],
         }
-        for slug, record in datasets.items()
-        if slug != "fri"
+        for (slug, file), record in datasets.items()
+        if (slug, file) != ("fri", "counties")
     )
     collection.update(
         {
@@ -453,7 +492,10 @@ def build_results(
         }
     )
     package = {
-        "datasetFiles": {slug: record["file"] for slug, record in datasets.items()},
+        "datasetFiles": {
+            slug: sorted(file for owner, file in datasets if owner == slug)
+            for slug in dict.fromkeys(slug for slug, _ in datasets)
+        },
         "sourceCopies": source_copies,
         "collection": COLLECTION,
         "version": version,
@@ -599,7 +641,7 @@ def render_catalog(
             "links": links,
         }
         if collection:
-            assets, spatial = collection
+            assets, spatial, extra_links = collection
             value.update(
                 type="Collection",
                 assets=assets,
@@ -621,6 +663,7 @@ def render_catalog(
             )
             value["stac_extensions"].extend([FILE_EXTENSION, VERSION_EXTENSION])
             links.append({"rel": "license", "href": "LICENSE.md", "type": "text/markdown"})
+            links.extend(extra_links)
             (path.parent / "LICENSE.md").write_text(
                 "# Source data rights\n\nOriginal source files retain their respective "
                 "source terms. "
@@ -630,7 +673,7 @@ def render_catalog(
                 "and Fulton Ring.\n"
             )
             value["fri:publication_status"] = "candidate" if publishable else "analysis"
-            if identity.startswith(f"{COLLECTION}/fri/"):
+            if identity.startswith(f"{COLLECTION}/fri/") and columns:
                 value["stac_extensions"].append(TABLE_EXTENSION)
                 value["table:columns"] = columns
                 value["hifld:feature_id_column"] = "county_id"
@@ -645,20 +688,25 @@ def render_catalog(
         ROOT_ID,
         [(f"{COLLECTION}/catalog.json", text(COLLECTION)["title"])],
     )
+    slugs = list(dict.fromkeys(slug for slug, _ in datasets))
     node(
         root / COLLECTION / "catalog.json",
         COLLECTION,
-        [(f"{slug}/catalog.json", dataset_text(slug)["title"]) for slug in datasets],
+        [(f"{slug}/catalog.json", dataset_text(slug)["title"]) for slug in slugs],
     )
-    for slug, record in datasets.items():
-        file = record["file"]
+    for slug in slugs:
+        node(
+            root / COLLECTION / slug / "catalog.json",
+            f"{COLLECTION}/{slug}",
+            [
+                (f"{file}/catalog.json", file_text(slug, file)["title"])
+                for owner, file in datasets
+                if owner == slug
+            ],
+        )
+    for (slug, file), record in datasets.items():
         columns = record.get("columns", [])
         base = root / COLLECTION / slug
-        node(
-            base / "catalog.json",
-            f"{COLLECTION}/{slug}",
-            [(f"{file}/catalog.json", file_text(slug, file)["title"])],
-        )
         node(
             base / file / "catalog.json",
             f"{COLLECTION}/{slug}/{file}",
@@ -668,5 +716,5 @@ def render_catalog(
             base / file / version / "collection.json",
             f"{COLLECTION}/{slug}/{file}/{version}",
             [],
-            (record["assets"], record["bbox"]),
+            (record["assets"], record["bbox"], record.get("links", [])),
         )

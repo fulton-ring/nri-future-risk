@@ -74,3 +74,50 @@ def test_every_catalog_conforms_to_official_portolan_schema_and_links_resolve(tm
         for link in value["links"]:
             if "://" not in link["href"]:
                 assert (path.parent / link["href"]).resolve().is_file(), link
+
+
+def test_model_inputs_are_their_own_file_linked_from_results(tmp_path):
+    from fri_pipeline.catalog_text import model_input_title
+    from fri_pipeline.current_results import input_media_type, validate_catalog_tree, write_catalog
+    from fri_pipeline.results import asset
+
+    version = "v20261201T000000Z"
+    inputs = tmp_path / "future-risk-index/fri/model-inputs" / version
+    records = {}
+    assets = {}
+    for level in ("counties", "tracts"):
+        (inputs / level).mkdir(parents=True)
+        for name in ("loca2_weights.npz", "area_ids.json"):
+            path = inputs / level / name
+            path.write_bytes(name.encode())
+            assets[f"{level}-{name}"] = asset(
+                path, inputs, model_input_title(level, name), input_media_type(name)
+            )
+        records[("fri", level)] = {
+            "bbox": [-125, 24, -66, 50],
+            "assets": {},
+            "links": [
+                {
+                    "rel": "derived_from",
+                    "href": f"../../model-inputs/{version}/collection.json",
+                    "type": "application/json",
+                }
+            ],
+        }
+    records[("fri", "model-inputs")] = {"bbox": [-125, 24, -66, 50], "assets": assets}
+    write_catalog(tmp_path, version, records)
+    validate_catalog_tree(tmp_path)
+    collection = json.loads((inputs / "collection.json").read_text())
+    assert collection["assets"]["tracts-area_ids.json"] == {
+        **collection["assets"]["tracts-area_ids.json"],
+        "href": "tracts/area_ids.json",
+        "type": "application/json",
+        "title": "Census tract area IDs in weight-row order (area_ids.json)",
+    }
+    fri = json.loads((tmp_path / "future-risk-index/fri/catalog.json").read_text())
+    assert [link["href"] for link in fri["links"] if link["rel"] == "child"] == [
+        "counties/catalog.json",
+        "tracts/catalog.json",
+        "model-inputs/catalog.json",
+    ]
+    assert not (tmp_path / f"future-risk-index/fri/counties/{version}/prepared").exists()

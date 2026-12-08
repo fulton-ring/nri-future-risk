@@ -42,7 +42,7 @@ def test_portolan_collection_is_separate_and_links_survive_copy(tmp_path):
         path.mkdir(parents=True)
         (path / "report.md").write_text("Synthetic fixture report")
     records = {
-        slug: {
+        (slug, file): {
             "file": file,
             "title": slug,
             "assets": assets,
@@ -146,36 +146,87 @@ def test_candidate_packages_real_county_geometry_and_lossless_input_stores(tmp_p
     assert counties.county_id.is_unique
     assert package["sourceRunManifest"] == "candidate.json"
     assert len(list(root.rglob("*.zarr"))) == 14
-    assert (
-        len(list((root / "future-risk-index/loca2/loca2/v20261025T120000Z/zarr").glob("*.zarr")))
-        == 5
-    )
-    assert (
-        len(
-            list(
-                (
-                    root / "future-risk-index/nex-gddp-cmip6/nex-gddp-cmip6/v20261025T120000Z/zarr"
-                ).glob("*.zarr")
-            )
+    version = "v20261025T120000Z"
+    for dataset, file, count in [
+        ("loca2", "prepared-histograms", 5),
+        ("nex-gddp-cmip6", "prepared-monthly-means", 4),
+        ("nex-gddp-fwi", "prepared-annual", 5),
+    ]:
+        folder = root / "future-risk-index" / dataset / file / version
+        assert len(list((folder / "zarr").glob("*.zarr"))) == count
+        collection = json.loads((folder / "collection.json").read_text())
+        assert collection["id"] == f"future-risk-index/{dataset}/{file}/{version}"
+        assert all(
+            item["title"].startswith("Prepared ") and item["title"].endswith("(Zarr)")
+            for key, item in collection["assets"].items()
+            if key.startswith("zarr-")
         )
-        == 4
+    raw = json.loads(
+        (root / f"future-risk-index/loca2/raw-daily/{version}/collection.json").read_text()
     )
-    assert (
-        len(
-            list(
-                (root / "future-risk-index/nex-gddp-fwi/nex-gddp-fwi/v20261025T120000Z/zarr").glob(
-                    "*.zarr"
-                )
-            )
-        )
-        == 5
+    assert raw["assets"]["original-synthetic"]["href"] == "netcdf/synthetic.nc"
+    assert raw["assets"]["original-synthetic"]["title"] == "synthetic.nc (raw source file)"
+    prepared = json.loads(
+        (
+            root / f"future-risk-index/loca2/prepared-histograms/{version}/collection.json"
+        ).read_text()
     )
+    assert not any(key.startswith("original-") for key in prepared["assets"])
+    assert {
+        "rel": "derived_from",
+        "href": f"../../raw-daily/{version}/collection.json",
+        "type": "application/json",
+        "title": raw["title"],
+    } in prepared["links"]
+    assert package["datasetFiles"]["loca2"] == ["prepared-histograms", "raw-daily"]
+    assert package["datasetFiles"]["fri"] == ["counties", "model-inputs"]
+    dataset = json.loads((root / "future-risk-index/loca2/catalog.json").read_text())
+    assert sorted(link["href"] for link in dataset["links"] if link["rel"] == "child") == [
+        "prepared-histograms/catalog.json",
+        "raw-daily/catalog.json",
+    ]
+    for legacy in ("loca2/loca2", "nex-gddp-cmip6/nex-gddp-cmip6", "nex-gddp-fwi/nex-gddp-fwi"):
+        assert not (root / "future-risk-index" / legacy).exists()
     assert not (root / "future-risk-index/reproducibility").exists()
     assert not (root / "future-risk-index/county-risk").exists()
     assert package["sourceCopies"]
     assert all("/v20261025T120000Z/" in key for key in package["sourceCopies"])
-    assert (
-        root / "future-risk-index/fri/counties/v20261025T120000Z/prepared/snapshot.json"
-    ).exists()
+    inputs = root / "future-risk-index/fri/model-inputs/v20261025T120000Z"
+    assert (inputs / "counties/snapshot.json").exists()
+    assert not (root / "future-risk-index/fri/counties/v20261025T120000Z/prepared").exists()
+    county = json.loads(
+        (root / "future-risk-index/fri/counties/v20261025T120000Z/collection.json").read_text()
+    )
+    assert not any("prepared" in item["href"] for item in county["assets"].values())
+    assert {
+        "rel": "derived_from",
+        "href": "../../../fri/model-inputs/v20261025T120000Z/collection.json",
+        "type": "application/json",
+        "title": "Future Risk Index — model inputs",
+    } in county["links"]
     validation = validate(root, data=False, schema=True)
     assert validation.passed, [(f.rule_id, f.message) for f in validation.errors]
+
+
+def test_staging_accepts_published_single_file_and_split_layout_packages():
+    from fri_pipeline.results_cloud import dataset_file_pairs
+
+    published = {
+        "fri": "counties",
+        "loca2": "loca2",
+        "nex-gddp-cmip6": "nex-gddp-cmip6",
+        "nex-gddp-fwi": "nex-gddp-fwi",
+        "landfire": "landfire",
+        "census-boundaries": "counties",
+    }
+    assert dataset_file_pairs(published) == list(published.items())
+    split = {
+        "fri": ["counties", "model-inputs"],
+        "loca2": ["prepared-histograms", "raw-daily"],
+        "nex-gddp-fwi": ["prepared-annual", "raw-annual"],
+        "landfire": ["fbfm40"],
+    }
+    assert ("loca2", "raw-daily") in dataset_file_pairs(split)
+    for bad in ({"loca2": "raw-daily"}, {"loca2": ["loca2"]}, {"loca2": []}, {}):
+        with pytest.raises(ValueError, match="identity"):
+            dataset_file_pairs(bad)

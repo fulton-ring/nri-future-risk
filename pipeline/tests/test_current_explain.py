@@ -208,3 +208,14 @@ def test_execute_checks_public_receipt_against_exact_source_manifest(tmp_path, m
     with pytest.raises(RuntimeError, match="after verification"):
         current_explain.execute("gs://results", package["version"], "b" * 64, tmp_path)
     assert checked[1] == (package["sourceManifestUri"], "a" * 64)
+
+
+def test_heat_diagnostics_read_model_inputs_from_split_or_original_layout():
+    from fri_pipeline.current_explain import model_input
+
+    version = "v20261201T000000Z"
+    split = f"future-risk-index/fri/model-inputs/{version}/tracts/area_ids.json"
+    assert model_input({split: {}}, version, "tracts", "area_ids.json") == split
+    assert model_input({}, "v20261111T211638Z", "tracts", "area_ids.json") == (
+        "prepared/area_ids.json"
+    )
