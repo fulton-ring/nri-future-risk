@@ -160,3 +160,11 @@ test("with places, cities and neighborhoods are offered and keep their own point
   assert.deepEqual(view.picked[0]?.coordinates, [-122.2855, 38.2971]);
   await view.unmount();
 });
+
+test("a local county hides Geoapify's copy of the same county", async () => {
+  geoapify = async () => ({ results: [{ result_type: "county", address_line1: "Boulder County, CO", name: "Boulder County", state_code: "CO", lon: -105.3, lat: 40.1 }, { result_type: "city", address_line1: "Boulder, CO", name: "Boulder", city: "Boulder", state_code: "CO", lon: -105.27, lat: 40.01 }] });
+  const view = await mount(() => [{ id: "county:08013", label: "Boulder County", detail: "CO", coordinates: [-105.4, 40.1], kind: "place", source: "Census", areaId: "08013" }], true);
+  await view.type("Boulder");
+  assert.deepEqual(view.options(), ["Boulder County", "Boulder"]);
+  await view.unmount();
+});

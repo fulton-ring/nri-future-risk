@@ -34,8 +34,11 @@ export function LocationAutocomplete({
   const [message, setMessage] = useState("");
   const request = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const local = localResults?.(query) ?? [];
+  // A county from the local list beats Geoapify's copy of the same county.
+  const localKeys = new Set(local.map((p) => `${p.label}|${p.detail}`.toLowerCase()));
   const options: Option[] = [
-    ...[...(localResults?.(query) ?? []), ...remote, ...placeMatches].map((place) => ({ place })),
+    ...[...local, ...remote, ...placeMatches.filter((p) => !localKeys.has(`${p.label}|${p.detail}`.toLowerCase()))].map((place) => ({ place })),
     ...completions.map((completion) => ({ completion })),
   ];
   useEffect(() => () => {
