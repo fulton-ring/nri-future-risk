@@ -1,3 +1,5 @@
+import { isStateQuery } from "./counties";
+
 /** Addresses stay out of app URLs and persistent storage. */
 export type PlaceResult = {
   id: string;
@@ -222,6 +224,8 @@ export function parseGeoapifySuggestions(payload: unknown, query: string): Sugge
   const results = record(payload).results;
   if (!Array.isArray(results)) return { addresses: [], places: [] };
   const { number, unit } = splitAddress(query);
+  // "California" should not offer the towns of California, MO and California, PA.
+  const stateName = isStateQuery(query) ? query.trim().toLowerCase().replace(/\s+/g, " ") : "";
   const addresses: AddressCompletion[] = [], places: PlaceResult[] = [];
   const seen = new Set<string>();
   for (const value of results) {
@@ -245,7 +249,7 @@ export function parseGeoapifySuggestions(payload: unknown, query: string): Sugge
     } else if (placeTypes.has(type)) {
       const point = coordinates([r.lon, r.lat]);
       const label = text(r.address_line1).replace(new RegExp(`, ${state}$`), "") || text(r.name);
-      if (!point || !label) continue;
+      if (!point || !label || label.toLowerCase() === stateName) continue;
       const detail = [city !== label ? city : "", state].filter(Boolean).join(", ");
       const key = `${label}|${detail}`.toLowerCase();
       if (seen.has(key)) continue;

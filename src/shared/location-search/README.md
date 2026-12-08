@@ -8,7 +8,9 @@ Census match is selected automatically, so an address's point always comes from 
 With `places`, Geoapify's cities and neighborhoods are offered too and keep Geoapify's
 point. Suggestions need `VITE_GEOAPIFY_KEY`, a browser key restricted to the apps'
 origins in Geoapify; without it, or when Geoapify fails, search falls back to Census.
-The map also matches counties from its loaded dataset, without a network request.
+`counties.ts` matches counties from a loaded list (the map's dataset, or the report's
+small county index) without a network request, and labels them "Napa County", "Orleans
+Parish" or "Richmond city" so they are not mistaken for cities.
 Only successful lookups are cached, in memory.
 
 This directory is the source of truth. After committing changes here, sync risk-report:

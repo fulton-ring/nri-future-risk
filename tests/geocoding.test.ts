@@ -275,6 +275,12 @@ test("Geoapify cities and neighborhoods become places with their point and bound
   ]);
 });
 
+test("a state name does not offer same-named towns in other states", () => {
+  const towns = ["MO", "PA"].map((state_code) => geoapify({ result_type: "city", address_line1: `California, ${state_code}`, name: "California", state_code }));
+  assert.deepEqual(parseGeoapifySuggestions({ results: towns }, "California").places, []);
+  assert.equal(parseGeoapifySuggestions({ results: towns }, "Californ").places.length, 2);
+});
+
 test("Geoapify is asked for US results with the full typed text; failures are errors, never cached", async (t) => {
   const urls: URL[] = [];
   let fail = true;
