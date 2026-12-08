@@ -9,6 +9,15 @@ from urllib.parse import urlparse
 import numpy as np
 
 from .candidate import write_json
+from .catalog_text import (
+    ROOT_ID,
+    dataset_text,
+    file_text,
+    prepared_asset_title,
+    readme,
+    source_asset_title,
+    text,
+)
 from .snapshot import sha256
 
 COLLECTION = "future-risk-index"
@@ -16,12 +25,6 @@ PORTOLAN = "https://schemas.portolan-sdi.org/portolan/v0.2.0/schema.json"
 FILE_EXTENSION = "https://stac-extensions.github.io/file/v2.1.0/schema.json"
 VERSION_EXTENSION = "https://stac-extensions.github.io/version/v1.2.0/schema.json"
 TABLE_EXTENSION = "https://stac-extensions.github.io/table/v1.2.0/schema.json"
-DESCRIPTION = (
-    "County Future Risk Index reconstructed from FEMA's discontinued December 2024 archive. "
-    "Maintained by Public Environmental Data Partners and Fulton Ring. "
-    "Includes drought, wildfire and extreme heat under SSP2-4.5 and SSP5-8.5."
-)
-
 
 DATASET_FILES = {
     "fri": "counties",
@@ -30,14 +33,6 @@ DATASET_FILES = {
     "nex-gddp-fwi": "nex-gddp-fwi",
     "landfire": "landfire",
     "census-boundaries": "counties",
-}
-DATASET_TITLES = {
-    "fri": "County Future Risk Index",
-    "loca2": "LOCA2 minimum temperature",
-    "nex-gddp-cmip6": "NASA NEX-GDDP-CMIP6 temperature and precipitation",
-    "nex-gddp-fwi": "NASA NEX-GDDP fire weather index",
-    "landfire": "LANDFIRE fuel models",
-    "census-boundaries": "Census county boundaries",
 }
 
 
@@ -237,8 +232,7 @@ def build_results(
     write_json(
         county_dir / "metadata/data_dictionary.json",
         {
-            "title": "County Future Risk Index",
-            "description": DESCRIPTION,
+            **file_text("fri", "counties"),
             "publisher": "Public Environmental Data Partners and Fulton Ring",
             "columns": columns,
         },
@@ -247,7 +241,7 @@ def build_results(
     datasets = {
         "fri": {
             "file": "counties",
-            "title": DATASET_TITLES["fri"],
+            "title": file_text("fri", "counties")["title"],
             "assets": county_assets,
             "bbox": frame.total_bounds.tolist(),
             "columns": columns,
@@ -258,7 +252,7 @@ def build_results(
         if slug not in datasets:
             datasets[slug] = {
                 "file": DATASET_FILES[slug],
-                "title": DATASET_TITLES[slug],
+                "title": file_text(slug, DATASET_FILES[slug])["title"],
                 "assets": {},
                 "bbox": [-180, -90, 180, 90],
                 "columns": [],
@@ -312,7 +306,7 @@ def build_results(
             write_array_store(original, name, store, coordinates)
             record["assets"][f"zarr-{name}"] = {
                 "href": os.path.relpath(store, dataset_dir) + "/",
-                "title": name.replace("_", " ") + " (Zarr)",
+                "title": prepared_asset_title(name),
                 "type": "application/vnd.zarr",
                 "roles": ["data", "source"],
                 "file:size": sum(p.stat().st_size for p in store.rglob("*") if p.is_file()),
@@ -376,7 +370,7 @@ def build_results(
         source_copies[key] = spec
         record["assets"][f"original-{item['sourceId']}"] = {
             "href": os.path.relpath(original, dataset_dir),
-            "title": filename,
+            "title": source_asset_title(filename),
             "type": "application/netcdf"
             if suffix == ".nc"
             else "image/tiff"
@@ -411,8 +405,7 @@ def build_results(
                 "dataset_slug": slug,
                 "file_slug": record["file"],
                 "version": version,
-                "title": record["title"],
-                "description": DESCRIPTION,
+                **file_text(slug, record["file"]),
                 "provider": "Public Environmental Data Partners and Fulton Ring",
                 "sources": [
                     source for source in recorded.values() if source_dataset(source["url"]) == slug
@@ -555,8 +548,10 @@ def render_catalog(
     """Use relative navigation and asset links; copying the collection needs no URL rewriting."""
     root = root.resolve()
 
-    def node(path: Path, identity: str, title: str, children: list, collection=None):
+    def node(path: Path, identity: str, children: list, collection=None):
         path.parent.mkdir(parents=True, exist_ok=True)
+        meta = text(identity)
+        title, description = meta["title"], meta["description"]
         links = [
             {
                 "rel": "root",
@@ -600,7 +595,7 @@ def render_catalog(
             "type": "Catalog",
             "id": identity,
             "title": title,
-            "description": DESCRIPTION,
+            "description": description,
             "links": links,
         }
         if collection:
@@ -643,41 +638,35 @@ def render_catalog(
                 value["hifld:spatial_status"] = "spatial"
         write_json(path, value)
         for name in ("README.md", "AGENTS.md"):
-            (path.parent / name).write_text(
-                f"# {title}\n\n{DESCRIPTION}\n\n"
-                f"Read {path.name} for versioned assets and provenance.\n"
-            )
+            (path.parent / name).write_text(readme(title, description, path.name))
 
     node(
         root / "catalog.json",
-        "future-risk-index-results",
-        "Future Risk Index results",
-        [(f"{COLLECTION}/catalog.json", "Future Risk Index")],
+        ROOT_ID,
+        [(f"{COLLECTION}/catalog.json", text(COLLECTION)["title"])],
     )
     node(
         root / COLLECTION / "catalog.json",
         COLLECTION,
-        "Future Risk Index",
-        [(f"{slug}/catalog.json", record["title"]) for slug, record in datasets.items()],
+        [(f"{slug}/catalog.json", dataset_text(slug)["title"]) for slug in datasets],
     )
     for slug, record in datasets.items():
         file = record["file"]
-        title = record["title"]
         columns = record.get("columns", [])
         base = root / COLLECTION / slug
         node(
-            base / "catalog.json", f"{COLLECTION}/{slug}", title, [(f"{file}/catalog.json", title)]
+            base / "catalog.json",
+            f"{COLLECTION}/{slug}",
+            [(f"{file}/catalog.json", file_text(slug, file)["title"])],
         )
         node(
             base / file / "catalog.json",
             f"{COLLECTION}/{slug}/{file}",
-            title,
-            [(f"{version}/collection.json", f"{title} — {version}")],
+            [(f"{version}/collection.json", version)],
         )
         node(
             base / file / version / "collection.json",
             f"{COLLECTION}/{slug}/{file}/{version}",
-            title,
             [],
             (record["assets"], record["bbox"]),
         )

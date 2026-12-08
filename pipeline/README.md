@@ -317,6 +317,23 @@ remain in the catalog and reports, and the normal staging gates still reject it.
 catalog/listing/download/range checks, the GeoParquet checksum, private-bucket denials
 and the clean post-apply Terraform plan.
 
+## Catalog titles and descriptions
+
+[catalog_text.py](fri_pipeline/catalog_text.py) is the only source of catalog titles,
+descriptions and README/AGENTS text; every catalog writer, merge and staging step reads it.
+To bring already published shared catalogs up to date, preview and then apply:
+
+```bash
+uv run --directory pipeline --frozen python -m fri_pipeline.catalog_rewrite \
+  --results-uri gs://future-risk-index-results --include-unpinned-versions --dry-run
+```
+
+The rewrite touches only `catalog.json`, `collection.json`, `README.md` and `AGENTS.md`, keeps
+every asset entry and checksum, writes with generation preconditions and records the new
+`sha256` object metadata. Version documents recorded by `_releases/*.json` or a committed
+`releases/reviews/*/*.json` manifest are reported and skipped, because staging verifies their
+exact bytes. A second run reports no changes. `--root DIR` runs against a local copy.
+
 ## County explanation sidecars
 
 `fri_pipeline.explain` reads an immutable snapshot and exports historical/future heat event-day

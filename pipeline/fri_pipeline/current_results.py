@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from .candidate import write_json
+from .catalog_text import ROOT_ID, readme, text
 from .results import asset
 from .snapshot import sha256
 
@@ -61,7 +62,6 @@ def package_geography(root, version, level, geometry, baseline, scores, bins, va
     write_json(folder / "metadata/validation.json", validation)
     record = {
         "file": level,
-        "title": f"Future Risk Index — {level}",
         "assets": {
             "geoparquet": asset(
                 path, folder, f"{level.title()} projections", "application/vnd.apache.parquet"
@@ -103,19 +103,11 @@ def write_catalog(root: Path, version: str, records: dict):
     validate_version(version)
     root = Path(root).resolve()
     collection = root / "future-risk-index"
-    description = (
-        "Future Risk Index results and reproducibility assets. "
-        "Each version documents its baseline and methodology."
-    )
 
-    def links(path, title):
+    def links(path, identity):
         path.parent.mkdir(parents=True, exist_ok=True)
         for name in ("README.md", "AGENTS.md"):
-            (path.parent / name).write_text(
-                f"# {title}\n\n{description}\n\n"
-                "Read catalog.json or collection.json for versioned assets and provenance. "
-                "Review status is distinct from an approved map release.\n"
-            )
+            (path.parent / name).write_text(readme(**text(identity), document=path.name))
         result = [
             {"rel": "self", "href": path.name, "type": "application/json"},
             {
@@ -130,8 +122,8 @@ def write_catalog(root: Path, version: str, records: dict):
             result.append({"rel": "parent", "href": "../catalog.json", "type": "application/json"})
         return result
 
-    def catalog(path, identity, title, children):
-        navigation = links(path, title)
+    def catalog(path, identity, children):
+        navigation = links(path, identity)
         navigation += [
             {"rel": "child", "href": href, "title": label, "type": "application/json"}
             for href, label in children
@@ -151,8 +143,7 @@ def write_catalog(root: Path, version: str, records: dict):
                 "stac_extensions": [PORTOLAN],
                 "type": "Catalog",
                 "id": identity,
-                "title": title,
-                "description": description,
+                **text(identity),
                 "links": navigation,
             },
         )
@@ -162,7 +153,8 @@ def write_catalog(root: Path, version: str, records: dict):
         datasets.setdefault(dataset, []).append((file, record))
         folder = collection / dataset / file / version
         path = folder / "collection.json"
-        navigation = links(path, record["title"])
+        identity = f"future-risk-index/{dataset}/{file}/{version}"
+        navigation = links(path, identity)
         (folder / "LICENSE.md").write_text(
             "# Source data rights\n\nOriginal source files retain their upstream terms. "
             "Original ZIPs, source URLs and hashes accompany these results. "
@@ -183,9 +175,8 @@ def write_catalog(root: Path, version: str, records: dict):
             "stac_version": "1.1.0",
             "stac_extensions": [PORTOLAN, FILE_EXTENSION, VERSION_EXTENSION],
             "type": "Collection",
-            "id": f"future-risk-index/{dataset}/{file}/{version}",
-            "title": record["title"],
-            "description": record.get("summary", "NRI v1.20 review results.") + " " + description,
+            "id": identity,
+            **text(identity),
             "license": "other",
             "version": version,
             "fri:publication_status": record.get("status", "analysis"),
@@ -218,27 +209,29 @@ def write_catalog(root: Path, version: str, records: dict):
         catalog(
             folder.parent / "catalog.json",
             f"future-risk-index/{dataset}/{file}",
-            record["title"],
             [(f"{version}/collection.json", version)],
         )
     for dataset, files in datasets.items():
         catalog(
             collection / dataset / "catalog.json",
             f"future-risk-index/{dataset}",
-            dataset,
-            [(f"{file}/catalog.json", record["title"]) for file, record in files],
+            [
+                (f"{file}/catalog.json", text(f"future-risk-index/{dataset}/{file}")["title"])
+                for file, _ in files
+            ],
         )
     catalog(
         collection / "catalog.json",
         "future-risk-index",
-        "Future Risk Index",
-        [(f"{dataset}/catalog.json", dataset) for dataset in datasets],
+        [
+            (f"{dataset}/catalog.json", text(f"future-risk-index/{dataset}")["title"])
+            for dataset in datasets
+        ],
     )
     catalog(
         root / "catalog.json",
-        "future-risk-index-results",
-        "Future Risk Index results",
-        [("future-risk-index/catalog.json", "Future Risk Index")],
+        ROOT_ID,
+        [("future-risk-index/catalog.json", text("future-risk-index")["title"])],
     )
     validate_catalog_tree(root)
 

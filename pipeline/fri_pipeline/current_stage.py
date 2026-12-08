@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
 from .candidate import write_json
+from .catalog_text import readme, text
 from .current_publish import merge_catalog, validate_inventory
 from .results import PORTOLAN
 from .results_cloud import copy_verified, put_file
@@ -108,8 +109,7 @@ def parent_catalogs(collections):
                     "stac_extensions": [PORTOLAN],
                     "type": "Catalog",
                     "id": identity,
-                    "title": "Future Risk Index" if depth == 1 else parts[depth - 1],
-                    "description": "Approved Future Risk Index data and reproducibility assets.",
+                    **text(identity),
                     "links": links,
                 }
             href = f"{parts[depth]}/" + ("collection.json" if depth == 3 else "catalog.json")
@@ -117,7 +117,9 @@ def parent_catalogs(collections):
                 "rel": "child",
                 "href": href,
                 "type": "application/json",
-                "title": collection.get("title", parts[depth]) if depth == 3 else parts[depth],
+                "title": parts[depth]
+                if depth == 3
+                else text("/".join(parts[: depth + 1]))["title"],
             }
             if child not in catalogs[name]["links"]:
                 catalogs[name]["links"].append(child)
@@ -188,16 +190,13 @@ def stage_cloud(
         for name, incoming in sorted(parent_catalogs(collections).items(), reverse=True):
             bucket, key = split_uri(f"{staging_uri}/{name}")
             target = client.bucket(bucket)
-            # Shared guidance is generic and create-only, and confined to this collection.
+            # Shared guidance is create-only and confined to this collection.
             for support in ("README.md", "AGENTS.md"):
                 support_key = str(PurePosixPath(key).parent / support)
                 if target.get_blob(support_key) is None:
                     path = root / support_key
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text(
-                        "# Future Risk Index\n\nRead catalog.json for approved "
-                        "versioned data, source assets and provenance.\n"
-                    )
+                    path.write_text(readme(**text(incoming["id"]), document="catalog.json"))
                     put_file(client, path, f"gs://{bucket}/{support_key}")
             for attempt in range(3):
                 prior = target.get_blob(key)
