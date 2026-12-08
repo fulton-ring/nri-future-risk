@@ -52,6 +52,26 @@ def test_every_published_dataset_and_file_has_specific_text():
         catalog_text.text("future-risk-index/unknown")
 
 
+def test_split_layout_files_have_text_and_copied_versions_name_their_pins():
+    from fri_pipeline.layout_migrate import check_moves
+
+    descriptions = set()
+    for identity in catalog_text.COPIED_VERSIONS:
+        dataset, file = identity.split("/")[1:3]
+        value = catalog_text.text(f"future-risk-index/{dataset}/{file}")
+        assert value["title"] != catalog_text.text(f"future-risk-index/{dataset}")["title"]
+        assert value["description"] not in descriptions
+        descriptions.add(value["description"])
+        assert "pinned by _releases/" in catalog_text.text(identity)["description"]
+    assert (
+        "pinned by"
+        not in catalog_text.text("future-risk-index/loca2/raw-daily/v20270101T000000Z")[
+            "description"
+        ]
+    )
+    check_moves()
+
+
 def test_prepared_and_raw_asset_titles_are_distinct():
     assert catalog_text.prepared_asset_title("loca2_ssp245_LATE") == (
         "Prepared daily-minimum-temperature histograms, SSP2-4.5 2070–2099 (Zarr)"

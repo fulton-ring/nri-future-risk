@@ -11,7 +11,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from .candidate import validate_id, write_json
-from .current_results import manifest, package_geography, validate_version, write_catalog
+from .catalog_text import file_text, model_input_title
+from .current_results import (
+    input_media_type,
+    manifest,
+    package_geography,
+    validate_version,
+    write_catalog,
+)
 from .snapshot import ROOT, Snapshot, sha256
 
 CONTRACT = json.loads((ROOT / "pipeline/reference/current-contract.json").read_text())
@@ -200,6 +207,18 @@ def execute(
         "parameters": results["parameters"],
     }
     catalog_records = {}
+    inputs = output / "future-risk-index/fri/model-inputs" / version
+    bounds = [geometries[level].total_bounds for level in ("counties", "tracts")]
+    inputs_record = {
+        "file": "model-inputs",
+        "bbox": [
+            float(min(b[0] for b in bounds)),
+            float(min(b[1] for b in bounds)),
+            float(max(b[2] for b in bounds)),
+            float(max(b[3] for b in bounds)),
+        ],
+        "assets": {},
+    }
     for level in ("counties", "tracts"):
         result = results[level]
         bins = {
@@ -226,8 +245,9 @@ def execute(
             result["validation"],
         )
         folder = output / "future-risk-index/fri" / level / version
-        prepared = folder / "prepared"
-        prepared.mkdir()
+        # Weights, IDs and fuel shares are their own file so results stay separate from inputs.
+        prepared = inputs / level
+        prepared.mkdir(parents=True)
         for grid, matrix in weights[level].items():
             sparse.save_npz(prepared / f"{grid}_weights.npz", matrix)
         (prepared / "area_ids.json").write_text(json.dumps(adapters[level].ids().tolist()))
@@ -237,10 +257,18 @@ def execute(
                 prepared / "fuel_shares.csv", index_label="STCOFIPS", float_format="%.17g"
             )
         write_json(folder / "metadata/provenance.json", provenance)
-        for source in prepared.iterdir():
-            record["assets"][source.name] = asset(
-                source, folder, source.name, "application/octet-stream", ("metadata",)
+        for source in sorted(prepared.iterdir()):
+            inputs_record["assets"][f"{level}-{source.name}"] = asset(
+                source, inputs, model_input_title(level, source.name), input_media_type(source.name)
             )
+        record["links"] = [
+            {
+                "rel": "derived_from",
+                "href": f"../../model-inputs/{version}/collection.json",
+                "type": "application/json",
+                "title": file_text("fri", "model-inputs")["title"],
+            }
+        ]
         record["assets"]["provenance"] = asset(
             folder / "metadata/provenance.json",
             folder,
@@ -278,6 +306,7 @@ def execute(
                 ),
             },
         }
+    catalog_records[("fri", "model-inputs")] = inputs_record
     for level in ("counties", "tracts"):
         native = output / "future-risk-index/census-boundaries" / level / version
         native.mkdir(parents=True)
