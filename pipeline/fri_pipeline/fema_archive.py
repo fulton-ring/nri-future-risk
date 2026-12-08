@@ -200,11 +200,6 @@ def build(output: Path) -> dict:
         VERSION,
         {
             (DATASET, LEVEL): {
-                "title": "Future Risk Index — counties",
-                "summary": (
-                    "FEMA's December 2024 Future Risk Index archive (NRI v1.19 baseline), "
-                    "published without recalculation."
-                ),
                 "status": "archive",
                 "producer": {"name": "FEMA", "url": "https://www.fema.gov"},
                 "bbox": frame.total_bounds.tolist(),

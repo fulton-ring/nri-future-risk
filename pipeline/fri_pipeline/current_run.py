@@ -265,7 +265,6 @@ def execute(
         tables[level].to_parquet(native / "baseline.parquet", compression="zstd")
         catalog_records[("nri", level)] = {
             "file": level,
-            "title": f"FEMA NRI v1.20 — {level}",
             "bbox": geometries[level].total_bounds.tolist(),
             "assets": {
                 "original": asset(
@@ -299,7 +298,6 @@ def execute(
         )
         catalog_records[("census-boundaries", level)] = {
             "file": level,
-            "title": f"Census 2024 {level} boundaries",
             "bbox": geometries[level].total_bounds.tolist(),
             "assets": assets,
         }

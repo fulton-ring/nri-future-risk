@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
 from .candidate import write_json
+from .catalog_text import has_text, text
 from .current_results import validate_version
 from .results_cloud import put_file
 from .snapshot import sha256
@@ -69,10 +70,8 @@ def merge_catalog(prior, current):
                 "title": "Latest version",
             }
         )
-    merged["description"] = (
-        "Future Risk Index results and reproducibility assets. "
-        "Each version documents its own baseline and methodology."
-    )
+    if has_text(merged.get("id", "")):
+        merged.update(text(merged["id"]))
     return merged
 
 
