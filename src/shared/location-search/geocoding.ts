@@ -9,6 +9,15 @@ export type PlaceResult = {
   source: "Census";
 };
 
+/** Photon only completes the typed text; it never carries a point, so Census decides the location. */
+export type AddressCompletion = {
+  id: string;
+  label: string;
+  detail: string;
+  text: string;
+  source: "Photon";
+};
+
 type RecordValue = Record<string, unknown>;
 const record = (value: unknown): RecordValue =>
   value !== null && typeof value === "object" ? (value as RecordValue) : {};
@@ -189,6 +198,95 @@ export async function searchPlaces(
   const results = parseCensusAddresses(payload);
   if (results.length) searchCache.set(key, results);
   return results;
+}
+
+const stateCodes = new Map(
+  "Alabama AL|Alaska AK|Arizona AZ|Arkansas AR|California CA|Colorado CO|Connecticut CT|Delaware DE|District of Columbia DC|Florida FL|Georgia GA|Hawaii HI|Idaho ID|Illinois IL|Indiana IN|Iowa IA|Kansas KS|Kentucky KY|Louisiana LA|Maine ME|Maryland MD|Massachusetts MA|Michigan MI|Minnesota MN|Mississippi MS|Missouri MO|Montana MT|Nebraska NE|Nevada NV|New Hampshire NH|New Jersey NJ|New Mexico NM|New York NY|North Carolina NC|North Dakota ND|Ohio OH|Oklahoma OK|Oregon OR|Pennsylvania PA|Rhode Island RI|South Carolina SC|South Dakota SD|Tennessee TN|Texas TX|Utah UT|Vermont VT|Virginia VA|Washington WA|West Virginia WV|Wisconsin WI|Wyoming WY|Puerto Rico PR|Guam GU|American Samoa AS|Northern Mariana Islands MP|United States Virgin Islands VI"
+    .split("|")
+    .map((entry): [string, string] => [entry.slice(0, -3).toLowerCase(), entry.slice(-2)]),
+);
+const usCountries = new Set(["US", "PR", "GU", "AS", "MP", "VI"]);
+
+/** Separate the typed house number and unit, which Photon cannot match, from the street text. */
+export function splitAddress(query: string): { number: string; unit: string; street: string } {
+  let street = query.trim().replace(/\s+/g, " ");
+  const unit =
+    street.match(/(?:^|[\s,])((?:apt|apartment|unit|suite|ste|#)\.?\s*#?\s*(?:[a-z]?\d[a-z\d-]*|[a-z]))(?=[\s,]|$)/i)?.[1] ?? "";
+  if (unit) street = street.replace(unit, " ").replace(/\s+/g, " ").replace(/\s+,/g, ",").trim();
+  const number = street.match(/^(\d+[a-z]?(?:-\d+)?|[nsew]\d+[nsew]\d+)\s+\S/i)?.[1] ?? "";
+  if (number) street = street.slice(number.length).trim();
+  return { number, unit, street: street.replace(/^,\s*/, "") };
+}
+
+export function parsePhotonCompletions(payload: unknown, query: string): AddressCompletion[] {
+  const features = record(payload).features;
+  if (!Array.isArray(features)) return [];
+  const { number, unit } = splitAddress(query);
+  const seen = new Set<string>();
+  return features.flatMap((value): AddressCompletion[] => {
+    const p = record(record(value).properties);
+    const street = text(p.street) || (text(p.type) === "street" ? text(p.name) : "");
+    if (!street || !usCountries.has(text(p.countrycode).toUpperCase())) return [];
+    const line = [number || text(p.housenumber), street, unit].filter(Boolean).join(" ");
+    const city = text(p.city), state = text(p.state);
+    const postcode = /^\d{5}(?:-\d{4})?$/.test(text(p.postcode)) ? text(p.postcode) : "";
+    const full = [line, city, [stateCodes.get(state.toLowerCase()) ?? state, postcode].filter(Boolean).join(" ")]
+      .filter(Boolean)
+      .join(", ");
+    if (seen.has(full.toLowerCase())) return [];
+    seen.add(full.toLowerCase());
+    return [
+      {
+        id: `photon:${full.toLowerCase()}`,
+        label: line,
+        detail: [city, [state, postcode].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+        text: full,
+        source: "Photon",
+      },
+    ];
+  });
+}
+
+const completionCache = new Map<string, AddressCompletion[]>();
+
+/** Street suggestions while typing. Callers treat failures as "no suggestions" so Census is never blocked. */
+export async function suggestAddresses(
+  query: string,
+  signal?: AbortSignal,
+): Promise<AddressCompletion[]> {
+  checkAbort(signal);
+  const { street } = splitAddress(query);
+  if (street.length < 3) return [];
+  const key = query.trim().toLowerCase();
+  const cached = completionCache.get(key);
+  if (cached) return cached;
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const url = new URL("https://photon.komoot.io/api/");
+    url.search = new URLSearchParams([
+      ["q", street],
+      ["limit", "8"],
+      ["lang", "en"],
+      ["bbox", "-180,-15,-64,72"],
+      ["layer", "house"],
+      ["layer", "street"],
+    ]).toString();
+    const response = await fetch(url, { signal: controller.signal, referrerPolicy: "no-referrer" });
+    if (!response.ok) throw new Error("Street suggestions are unavailable.");
+    const results = parsePhotonCompletions(await response.json(), query);
+    checkAbort(signal);
+    if (results.length) completionCache.set(key, results);
+    return results;
+  } catch (error) {
+    checkAbort(signal);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+  }
 }
 
 export async function resolvePlaceArea(
