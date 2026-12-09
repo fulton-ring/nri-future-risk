@@ -1,10 +1,13 @@
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { List, X } from "lucide-react";
 import { countyCalculation } from "../../lib/calculations";
+import { areasLabel } from "../../data/releases";
 import RatingBins from "../counties/RatingBins";
 import { track } from "../../analytics/track";
 import {
+  classIndex,
   colorFor,
+  isFiltered,
   metrics,
   metricValue,
   multiplierStops,
@@ -22,9 +25,13 @@ const legendTitles: Record<ViewState["metric"], { title: string; subtitle?: stri
 export default function Legend({
   view,
   county,
+  counties,
+  onClassesChange,
 }: {
   view: ViewState;
   county?: County;
+  counties?: County[];
+  onClassesChange?: (classes: [number, number]) => void;
 }) {
   const [expanded, setExpanded] = useState(true);
   const contentId = useId();
@@ -39,6 +46,15 @@ export default function Legend({
         : values.multiplier
     : null;
   const source = county ? metricValue(county.values, view) : null;
+  const filtered = isFiltered(view);
+  const counts = useMemo(() => {
+    if (!filtered || !counties?.length) return undefined;
+    const shown = counties.filter((c) => {
+      const cls = classIndex(metricValue(c.values, view), view.metric);
+      return cls >= view.classes[0] && cls <= view.classes[1];
+    }).length;
+    return { shown, total: counties.length, noun: areasLabel };
+  }, [filtered, counties, view]);
   const hasBin =
     typeof source === "number" ||
     (typeof source === "string" &&
@@ -77,7 +93,7 @@ export default function Legend({
         </button>
       </div>
       <div id={contentId} hidden={!expanded}>
-        <RatingBins view={view} value={hasBin ? value : null} />
+        <RatingBins view={view} value={hasBin ? value : null} onClassesChange={onClassesChange} counts={counts} />
         <div className="legend-missing">
           {[
             null,

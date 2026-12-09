@@ -1,13 +1,16 @@
 import { useState } from 'react';
+import { Slider } from '../ui/slider';
 import { areaLabel } from '../../data/releases';
 import { binIndex, formatDollars, formatExactNumber, formatNumber, intervalLabel, ratingIntervals, ratingChartScale } from '../../lib/calculations';
-import { palette, type ViewState } from '../../lib/risk';
+import { ALL_CLASSES, isFiltered, palette, type ViewState } from '../../lib/risk';
 
-type Props = {view: ViewState; value?: number | null};
+/** Shown/total area counts for the class filter summary. */
+type Counts = {shown: number; total: number; noun: string};
+type Props = {view: ViewState; value?: number | null; onClassesChange?: (classes: [number, number]) => void; counts?: Counts};
 const categoryLabels=['Very low','Low','Moderate','High','Very high'];
 const multiplierLabels=['≤1×','1–1.5×','1.5–2×','2–4×','>4×'];
 
-function BinChart({view,value}:Props) {
+function BinChart({view,value,onClassesChange,counts}:Props) {
   const intervals=ratingIntervals(view.hazard,view.metric);
   const labels=view.metric === 'multiplier' ? multiplierLabels : categoryLabels;
   const current=value === null || value === undefined ? -1 : binIndex(value,intervals);
@@ -29,7 +32,8 @@ function BinChart({view,value}:Props) {
         {intervals.map((interval,i)=>{
           const center=left+column*(i+0.5), width=column*(i === active ? 0.7 : 0.48);
           const low=interval.lower ?? 0, high=interval.upper ?? ceiling;
-          return <g key={i}>
+          const shown=i >= view.classes[0] && i <= view.classes[1];
+          return <g key={i} opacity={shown ? 1 : 0.25}>
             {interval.upper === null
               ? <path d={`M${center-width/2},${y(low)} V${top+8} L${center},${top} L${center+width/2},${top+8} V${y(low)} Z`} fill={palette[i]} className="range-bar" />
               : <rect x={center-width/2} y={y(high)} width={width} height={Math.max(0,y(low)-y(high))} fill={palette[i]} className="range-bar" />}
@@ -52,12 +56,31 @@ function BinChart({view,value}:Props) {
           onClick={()=>setPinned(pinned === i ? null : i)} />)}
       </div>
     </div>
+    {onClassesChange && <ClassFilter view={view} labels={labels} onChange={onClassesChange} counts={counts}
+      inset={{left:(left+column/2)/chartWidth, right:(chartWidth-left-plotWidth+column/2)/chartWidth}} />}
     {selected && <div className="bin-inspection" role="status" aria-live="polite">
       <strong>{view.metric === 'multiplier' ? 'Map interval' : selected.label}</strong>
       <span>{intervalLabel(selected,view.metric)}{view.metric === 'loss' ? ' / year' : ''}</span>
       <small>{selected.upper === null ? 'No upper limit.' : 'Upper bound included.'} {pinned === null ? 'Click to pin.' : 'Esc to reset.'}</small>
     </div>}
     {view.metric === 'risk' && <p className="bin-caption">Loss adjusted for vulnerability and resilience; not a dollar-loss estimate. The risk score is a separate 0–100 percentile.</p>}
+  </div>;
+}
+/** Two-handle slider under the chart's five columns; places outside the range fade on the map. */
+function ClassFilter({view,labels,onChange,counts,inset}:{view:ViewState; labels:string[]; onChange:(classes:[number,number])=>void; counts?:Counts; inset:{left:number; right:number}}) {
+  const [low,high]=view.classes;
+  const filtered=isFiltered(view);
+  const range=low === high ? labels[low] : `${labels[low]} – ${labels[high]}`;
+  return <div className="class-filter">
+    <Slider min={0} max={4} step={1} minStepsBetweenThumbs={0} value={view.classes}
+      onValueChange={(v)=>onChange([v[0] ?? 0, v[1] ?? 4])} aria-label={`Classes shown: ${range}`}
+      className="h-5" style={{marginLeft:`${inset.left*100}%`,marginRight:`${inset.right*100}%`,width:'auto'}} />
+    <p className="class-filter-summary" role="status" aria-live="polite">
+      {filtered
+        ? <>Showing {range}{counts ? <> · {counts.shown.toLocaleString()} of {counts.total.toLocaleString()} {counts.noun}</> : null}
+            <button type="button" onClick={()=>onChange(ALL_CLASSES)}>Show all</button></>
+        : 'Drag the handles to highlight a range'}
+    </p>
   </div>;
 }
 export default function RatingBins(props:Props) {

@@ -54,6 +54,7 @@ import {
   RELEASE,
   writeState,
   type ViewState,
+  ALL_CLASSES,
 } from "./lib/risk";
 const RiskMap = lazy(() => import("./components/map/Map"));
 const GITHUB_URL = "https://github.com/fulton-ring/nri-future-risk";
@@ -123,6 +124,8 @@ export default function App() {
   const update = (change: Partial<ViewState>) =>
     setView((previous) => {
       const next = { ...previous, ...change };
+      // Class ranges mean different things per measure, so a new measure starts unfiltered.
+      if (change.metric && change.metric !== previous.metric && !change.classes) next.classes = ALL_CLASSES;
       if (next.metric === "multiplier" && next.period === "base")
         next.period = "mid";
       return next;
@@ -297,7 +300,7 @@ export default function App() {
             <Maximize2 size={15} />
             US extent
           </button>
-          <Legend view={view} county={county} />
+          <Legend view={view} county={county} counties={counties} onClassesChange={(classes) => update({ classes })} />
         </div>
       ) : (
         <ResultsTable

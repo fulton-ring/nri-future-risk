@@ -28,6 +28,8 @@ export type ViewState = {
   county: string;
   opacity: number;
   terrain: boolean;
+  /** Inclusive range of the five map classes (0 = lowest) shown at full strength; others fade. */
+  classes: [number, number];
   camera?: { lat: number; lng: number; zoom: number };
 };
 export type HeatDetails = {historicalDaysPerYear:number; futureDaysPerYear:number; rawMultiplier:number; appliedMultiplier:number};
@@ -56,6 +58,14 @@ export function releaseHazards(status = release.status): Hazard[] {
 export function releaseModels(status = release.status): Model[] {
   return status === "analysis" ? ["L95", "L99"] : ["L95", "L99", "N95", "N99"];
 }
+export const ALL_CLASSES: [number, number] = [0, 4];
+export const isFiltered = (state: Pick<ViewState, "classes">) => state.classes[0] > 0 || state.classes[1] < 4;
+function readClasses(value: string | null): [number, number] {
+  const match = /^([0-4])-([0-4])$/.exec(value ?? "");
+  if (!match) return ALL_CLASSES;
+  const [low, high] = [Number(match[1]), Number(match[2])];
+  return low <= high ? [low, high] : ALL_CLASSES;
+}
 export function readState(search: string, status = release.status): ViewState {
   const p = new URLSearchParams(search);
   const hazard = p.get("hazard") as Hazard;
@@ -82,6 +92,7 @@ export function readState(search: string, status = release.status): ViewState {
         ? Number(p.get("opacity"))
         : 0.7,
     terrain: p.get("terrain") !== "0",
+    classes: readClasses(p.get("classes")),
   };
   if (state.period === "base" && state.metric === "multiplier")
     state.period = "mid";
@@ -113,6 +124,7 @@ export function writeState(state: ViewState): string {
     terrain: state.terrain ? "1" : "0",
   });
   if (state.county) p.set("county", state.county);
+  if (isFiltered(state)) p.set("classes", state.classes.join("-"));
   if (state.camera)
     for (const [key, value] of Object.entries(state.camera))
       p.set(key, String(value));
@@ -146,6 +158,39 @@ export function colorFor(value: Value, metric: Metric): string {
     (name) => typeof value === "string" && value.startsWith(name),
   );
   return index < 0 ? "#b6b3ac" : palette[index];
+}
+/** The map class (0–4) a value is drawn in, or -1 for unrated and missing values. Matches colorFor. */
+export function classIndex(value: Value, metric: Metric): number {
+  if (metric === "multiplier" && typeof value === "number")
+    return multiplierStops.filter((stop) => value > stop).length;
+  return ratingNames.findIndex((name) => typeof value === "string" && value.startsWith(name));
+}
+/** Map-side classIndex for the current measure, as a MapLibre expression. */
+export function metricClassExpression(state: ViewState): ExpressionSpecification {
+  const field = metricField(state);
+  const raw = ["get", field];
+  const expression: unknown[] = ["case"];
+  if (state.metric === "multiplier")
+    expression.push(["==", ["get", `${scenarioKey(state)}_DELTAR`], "No Rating"], -1);
+  expression.push(["any", ["!", ["has", field]], ["==", raw, null]], -1);
+  for (const [i, name] of ratingNames.entries())
+    expression.push(["==", ["slice", ["to-string", raw], 0, name.length], name], i);
+  if (state.metric === "multiplier") {
+    expression.push(["!=", ["typeof", raw], "number"], -1);
+    for (const [i, stop] of multiplierStops.entries())
+      expression.push(["<=", raw, stop], i);
+    expression.push(4);
+  } else expression.push(-1);
+  return expression as ExpressionSpecification;
+}
+/** Opacity for faded places outside the class range: enough to keep the map's shape, not its color. */
+export const FADED_OPACITY = 0.1;
+/** Fill opacity: dimmer on hover, faded outside the selected class range. */
+export function fillOpacityExpression(state: ViewState): ExpressionSpecification {
+  const normal = ["case", ["boolean", ["feature-state", "hover"], false], Math.max(0, state.opacity - 0.22), state.opacity];
+  if (!isFiltered(state)) return normal as ExpressionSpecification;
+  const cls = metricClassExpression(state);
+  return ["case", ["all", [">=", cls, state.classes[0]], ["<=", cls, state.classes[1]]], normal, FADED_OPACITY] as unknown as ExpressionSpecification;
 }
 /** Keep PMTiles fill status consistent with the table, tooltip and profile. */
 export function metricColorExpression(state: ViewState): ExpressionSpecification {
