@@ -3,8 +3,11 @@ import appCss from '../index.css?url';
 import posthogSnippet from '../analytics/posthog-snippet.js?raw';
 
 const title = 'Climate Risk Index';
-const description = 'Explore how climate change affects county economic losses and risk. Compare FEMA hazard projections, emissions pathways and time periods.';
+const description = "FEMA's Future Risk Index, rebuilt from public data: see how climate change could change disaster losses in every US county and census tract.";
 const canonical = 'https://fulton-ring.github.io/nri-future-risk/';
+// Share card (1200x630), built from a screenshot of the map. Crawlers need an absolute URL.
+const image = `${canonical}og-image.jpg`;
+const imageAlt = 'Climate Risk Index map of the contiguous United States showing mid-century wildfire losses by census tract, highest across the West.';
 
 export const Route = createRootRoute({
   head: () => ({
@@ -18,6 +21,18 @@ export const Route = createRootRoute({
       { property: 'og:description', content: description },
       { property: 'og:url', content: canonical },
       { property: 'og:type', content: 'website' },
+      { property: 'og:site_name', content: title },
+      { property: 'og:locale', content: 'en_US' },
+      { property: 'og:image', content: image },
+      { property: 'og:image:type', content: 'image/jpeg' },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:alt', content: imageAlt },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: 'twitter:title', content: title },
+      { name: 'twitter:description', content: description },
+      { name: 'twitter:image', content: image },
+      { name: 'twitter:image:alt', content: imageAlt },
     ],
     links: [
       { rel: 'stylesheet', href: appCss },

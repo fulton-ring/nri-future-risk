@@ -12,6 +12,8 @@ assert.ok(!scriptedHtml.includes('What is it?'), 'The welcome primer must not fl
 assert.match(scriptedHtml, /Loading (?:the interactive )?map/, 'The visible startup screen must remain a compact map-loading state');
 assert.match(html, /name="description"/);
 assert.match(html, /rel="canonical"/);
+for (const tag of ['og:title', 'og:description', 'og:url', 'og:image', 'twitter:card', 'twitter:image']) assert.ok(html.includes(`"${tag}"`), `Missing ${tag} share tag`);
+await access(resolve(directory, 'og-image.jpg'));
 assert.match(html, /type="module"/);
 for (const [, value] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
   if (/^(https?:|data:|#)/.test(value)) continue;
@@ -24,5 +26,6 @@ for (const page of ['methodology', 'data']) {
   assert.ok(html.includes(`${base}versions/${release.id}/${page}.html`), 'Version documents must be discoverable without JavaScript');
   const document = await readFile(resolve(directory, `versions/${release.id}/${page}.html`), 'utf8');
   assert.ok(document.includes(`<code>${release.id}</code>`));
+  assert.match(document, /name="description"[\s\S]*property="og:image"/, 'Version documents need a description and share tags');
 }
 console.log(`Verified prerendered HTML, metadata, local assets and version pages at ${base}`);
