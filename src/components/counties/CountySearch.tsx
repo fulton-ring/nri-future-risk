@@ -13,7 +13,7 @@ export default function CountySearch({
 }) {
   const select = async (place: SearchResult, signal: AbortSignal) => {
     let areaId = place.areaId;
-    if (place.kind === "address") {
+    if (!areaId) {
       try {
         const found = await resolvePlaceArea(
           place,
@@ -28,5 +28,5 @@ export default function CountySearch({
     }
     if (!signal.aborted) onLocate(place, areaId);
   };
-  return <div className="county-search"><LocationAutocomplete localResults={(query) => localPlaces(counties, query)} onSelect={select} /></div>;
+  return <div className="county-search"><LocationAutocomplete places localResults={(query) => localPlaces(counties, query)} onSelect={select} /></div>;
 }

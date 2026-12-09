@@ -4,10 +4,10 @@ import {
   censusVintage,
   parseCensusAddresses,
   parseCensusArea,
-  parsePhotonCompletions,
+  parseGeoapifySuggestions,
   searchPlaces,
   splitAddress,
-  suggestAddresses,
+  suggestLocations,
 } from "../src/clients/geocoding";
 
 const census = (geographies: unknown) => ({ result: { geographies } });
@@ -237,66 +237,88 @@ test("short address queries do not call any remote geocoder", async (t) => {
   assert.equal(fetch.mock.callCount(), 0);
 });
 
-const photonStreet = (properties: Record<string, unknown>) => ({
-  type: "Feature",
-  geometry: { type: "Point", coordinates: [-87.9122, 42.3473] },
-  properties: { type: "street", countrycode: "US", ...properties },
-});
+const geoapify = (properties: Record<string, unknown>) => ({ lat: 42.3473, lon: -87.9122, ...properties });
 
-test("Photon completions keep the typed house number and unit in front of Photon's street", () => {
+test("Geoapify address suggestions keep a typed house number and unit; Census still decides the point", () => {
   assert.deepEqual(splitAddress("4318 Eastwood ave gurnee"), { number: "4318", unit: "", street: "Eastwood ave gurnee" });
   assert.deepEqual(splitAddress("12B Main St Apt 4, Springfield"), { number: "12B", unit: "Apt 4", street: "Main St, Springfield" });
   assert.deepEqual(splitAddress("W156N8480 Pilgrim #2"), { number: "W156N8480", unit: "#2", street: "Pilgrim" });
   assert.deepEqual(splitAddress("1st Ave Ste Genevieve"), { number: "", unit: "", street: "1st Ave Ste Genevieve" });
-  const gurnee = photonStreet({ name: "Eastwood Avenue", city: "Gurnee", state: "Illinois", postcode: "60031" });
-  const [completion] = parsePhotonCompletions({ features: [gurnee] }, "4318 Eastwood");
+  const building = geoapify({ result_type: "building", housenumber: "4318", street: "Eastwood Avenue", city: "Gurnee", state_code: "IL", postcode: "60031" });
+  const { addresses: [completion] } = parseGeoapifySuggestions({ results: [building] }, "4318 Eastwood");
   assert.deepEqual(completion, {
-    id: "photon:4318 eastwood avenue, gurnee, il 60031",
+    id: "geoapify:4318 eastwood avenue, gurnee, il 60031",
     label: "4318 Eastwood Avenue",
-    detail: "Gurnee, Illinois 60031",
+    detail: "Gurnee, IL 60031",
     text: "4318 Eastwood Avenue, Gurnee, IL 60031",
-    source: "Photon",
+    source: "Geoapify",
   });
   assert.equal("coordinates" in completion, false);
-  assert.equal(
-    parsePhotonCompletions({ features: [gurnee] }, "4318 Eastwood Ave Unit 2B gur")[0].text,
-    "4318 Eastwood Avenue Unit 2B, Gurnee, IL 60031",
-  );
-  const house = photonStreet({ type: "house", housenumber: "562", street: "Wilson Avenue", name: "Wilson Avenue", city: "New York", state: "New York", postcode: "11207" });
-  assert.equal(parsePhotonCompletions({ features: [house] }, "Wilson Ave Brooklyn")[0].text, "562 Wilson Avenue, New York, NY 11207");
-  assert.equal(parsePhotonCompletions({ features: [house] }, "560 Wilson Ave")[0].text, "560 Wilson Avenue, New York, NY 11207");
+  const street = geoapify({ result_type: "street", street: "Eastwood Avenue", city: "Gurnee", state_code: "IL", postcode: "60031;60048" });
   assert.deepEqual(
-    parsePhotonCompletions({ features: [
-      photonStreet({ name: "Rue Eastwood", countrycode: "CA", city: "Montréal" }),
-      photonStreet({ type: "house", name: "Eastwood Junior Academy", city: "Columbus" }),
-      photonStreet({ name: "Eastwood Avenue", city: "Gurnee", state: "Illinois", postcode: "60031;60048" }),
-      photonStreet({ name: "Eastwood Avenue", city: "Gurnee", state: "Illinois", postcode: "60031;60048" }),
-    ] }, "4318 Eastwood").map((item) => item.text),
-    ["4318 Eastwood Avenue, Gurnee, IL"],
+    parseGeoapifySuggestions({ results: [street, street, geoapify({ result_type: "amenity", name: "Eastwood Junior Academy" })] }, "4318 Eastwood Ave Unit 2B gur").addresses.map((a) => a.text),
+    ["4318 Eastwood Avenue Unit 2B, Gurnee, IL"],
   );
-  assert.deepEqual(parsePhotonCompletions(null, "4318 Eastwood"), []);
+  assert.deepEqual(parseGeoapifySuggestions(null, "4318 Eastwood"), { addresses: [], places: [] });
 });
 
-test("Photon is asked for US streets without the house number; failures are errors, never cached", async (t) => {
+test("Geoapify cities and neighborhoods become places with their point and bounds; amenities are dropped", () => {
+  const { places } = parseGeoapifySuggestions({ results: [
+    geoapify({ result_type: "city", address_line1: "Napa, CA", name: "Napa", city: "Napa", state_code: "CA", lon: -122.2855, lat: 38.2971, bbox: { lon1: -122.35, lat1: 38.25, lon2: -122.24, lat2: 38.36 } }),
+    geoapify({ result_type: "suburb", address_line1: "Brooklyn", name: "New York", city: "New York", state_code: "NY", lon: -73.95, lat: 40.65 }),
+    geoapify({ result_type: "amenity", address_line1: "San Fernando Mission Catholic Cemetery", state_code: "CA" }),
+    geoapify({ result_type: "city", address_line1: "Nowhere", state_code: "OH", lon: 200, lat: 40 }),
+  ] }, "Napa");
+  assert.deepEqual(places, [
+    { id: "geoapify:-122.2855,38.2971", label: "Napa", detail: "CA", coordinates: [-122.2855, 38.2971], bounds: [-122.35, 38.25, -122.24, 38.36], kind: "place", source: "Geoapify" },
+    { id: "geoapify:-73.95,40.65", label: "Brooklyn", detail: "New York, NY", coordinates: [-73.95, 40.65], kind: "place", source: "Geoapify" },
+  ]);
+});
+
+test("the Geoapify key is built in, so no build setting can silently turn suggestions off", async (t) => {
+  const { geoapifyKey, GEOAPIFY_BROWSER_KEY } = await import("../src/clients/geocoding");
+  assert.match(GEOAPIFY_BROWSER_KEY, /^[0-9a-f]{32}$/);
+  for (const value of [undefined, ""]) {
+    if (value === undefined) delete process.env.VITE_GEOAPIFY_KEY; else process.env.VITE_GEOAPIFY_KEY = value;
+    assert.equal(geoapifyKey(), GEOAPIFY_BROWSER_KEY);
+  }
+  process.env.VITE_GEOAPIFY_KEY = "override";
+  assert.equal(geoapifyKey(), "override");
+  process.env.VITE_GEOAPIFY_KEY = "off";
+  assert.equal(geoapifyKey(), "");
+  t.after(() => { delete process.env.VITE_GEOAPIFY_KEY; });
+});
+
+test("a state name does not offer same-named towns in other states", () => {
+  const towns = ["MO", "PA"].map((state_code) => geoapify({ result_type: "city", address_line1: `California, ${state_code}`, name: "California", state_code }));
+  assert.deepEqual(parseGeoapifySuggestions({ results: towns }, "California").places, []);
+  assert.equal(parseGeoapifySuggestions({ results: towns }, "Californ").places.length, 2);
+});
+
+test("Geoapify is asked for US results with the full typed text; failures are errors, never cached", async (t) => {
   const urls: URL[] = [];
   let fail = true;
+  process.env.VITE_GEOAPIFY_KEY = "test-key";
+  t.after(() => { delete process.env.VITE_GEOAPIFY_KEY; });
   t.mock.method(globalThis, "fetch", async (input: URL) => {
     urls.push(new URL(input));
     if (fail) return new Response("busy", { status: 503 });
-    return Response.json({ features: [photonStreet({ name: "Eastwood Avenue", city: "Gurnee", state: "Illinois", postcode: "60031" })] });
+    return Response.json({ results: [geoapify({ result_type: "street", street: "Eastwood Avenue", city: "Gurnee", state_code: "IL", postcode: "60031" })] });
   });
-  await assert.rejects(suggestAddresses("4318 Eastwood Ave"), /unavailable/);
+  await assert.rejects(suggestLocations("4318 Eastwood Ave"), /unavailable/);
   fail = false;
-  assert.equal((await suggestAddresses("4318 Eastwood Ave"))[0].text, "4318 Eastwood Avenue, Gurnee, IL 60031");
-  assert.equal((await suggestAddresses(" 4318 eastwood ave "))[0].text, "4318 Eastwood Avenue, Gurnee, IL 60031");
+  assert.equal((await suggestLocations("4318 Eastwood Ave")).addresses[0]?.text, "4318 Eastwood Avenue, Gurnee, IL 60031");
+  assert.equal((await suggestLocations(" 4318 eastwood ave ")).addresses[0]?.text, "4318 Eastwood Avenue, Gurnee, IL 60031");
   assert.equal(urls.length, 2);
-  assert.equal(urls[1].searchParams.get("q"), "Eastwood Ave");
-  assert.deepEqual(urls[1].searchParams.getAll("layer"), ["house", "street"]);
-  assert.ok(urls[1].searchParams.get("bbox"));
-  assert.deepEqual(await suggestAddresses("4318 Ea"), []);
+  assert.equal(urls[1].searchParams.get("text"), "4318 Eastwood Ave");
+  assert.equal(urls[1].searchParams.get("filter"), "countrycode:us,pr,gu,as,mp,vi");
+  assert.equal(urls[1].searchParams.get("apiKey"), "test-key");
+  assert.deepEqual(await suggestLocations("43"), { addresses: [], places: [] });
   assert.equal(urls.length, 2);
   const controller = new AbortController();
   controller.abort();
-  await assert.rejects(suggestAddresses("4318 Eastwood Dr", controller.signal), { name: "AbortError" });
+  await assert.rejects(suggestLocations("4318 Eastwood Dr", controller.signal), { name: "AbortError" });
+  process.env.VITE_GEOAPIFY_KEY = "off";
+  assert.deepEqual(await suggestLocations("4318 Eastwood Blvd"), { addresses: [], places: [] });
   assert.equal(urls.length, 2);
 });
