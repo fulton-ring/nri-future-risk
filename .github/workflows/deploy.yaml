@@ -41,9 +41,6 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-        env:
-          # Browser key, restricted to the apps' origins in Geoapify.
-          VITE_GEOAPIFY_KEY: ${{ vars.GEOAPIFY_API_KEY }}
       - name: Verify remote release data before deploying
         run: node scripts/check_preview_http.mjs --before-deploy "https://fulton-ring.github.io/nri-future-risk/"
       - name: Setup Pages

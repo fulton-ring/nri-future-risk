@@ -264,11 +264,20 @@ export function parseGeoapifySuggestions(payload: unknown, query: string): Sugge
   return { addresses, places };
 }
 
-/** Browser key, restricted to the apps' origins in Geoapify. Without it, search is Census-only. */
-const geoapifyKey = (): string =>
-  (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GEOAPIFY_KEY ??
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.VITE_GEOAPIFY_KEY ??
-  "";
+/**
+ * Geoapify browser key, shared by the map and the report. It ships in the page either way and is
+ * restricted in Geoapify to the apps' origins (live sites, previews, localhost), so it lives here
+ * rather than in each app's build settings, where one missing setting silently disabled suggestions.
+ * VITE_GEOAPIFY_KEY overrides it; "off" disables suggestions (tests). Empty means the default.
+ */
+export const GEOAPIFY_BROWSER_KEY = "40c6da64e34a48c297b116a9efb9705f";
+export const geoapifyKey = (): string => {
+  const override =
+    (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GEOAPIFY_KEY ||
+    (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.VITE_GEOAPIFY_KEY ||
+    "";
+  return override === "off" ? "" : override || GEOAPIFY_BROWSER_KEY;
+};
 
 const suggestionCache = new Map<string, Suggestions>();
 

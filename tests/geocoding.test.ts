@@ -275,6 +275,20 @@ test("Geoapify cities and neighborhoods become places with their point and bound
   ]);
 });
 
+test("the Geoapify key is built in, so no build setting can silently turn suggestions off", async (t) => {
+  const { geoapifyKey, GEOAPIFY_BROWSER_KEY } = await import("../src/clients/geocoding");
+  assert.match(GEOAPIFY_BROWSER_KEY, /^[0-9a-f]{32}$/);
+  for (const value of [undefined, ""]) {
+    if (value === undefined) delete process.env.VITE_GEOAPIFY_KEY; else process.env.VITE_GEOAPIFY_KEY = value;
+    assert.equal(geoapifyKey(), GEOAPIFY_BROWSER_KEY);
+  }
+  process.env.VITE_GEOAPIFY_KEY = "override";
+  assert.equal(geoapifyKey(), "override");
+  process.env.VITE_GEOAPIFY_KEY = "off";
+  assert.equal(geoapifyKey(), "");
+  t.after(() => { delete process.env.VITE_GEOAPIFY_KEY; });
+});
+
 test("a state name does not offer same-named towns in other states", () => {
   const towns = ["MO", "PA"].map((state_code) => geoapify({ result_type: "city", address_line1: `California, ${state_code}`, name: "California", state_code }));
   assert.deepEqual(parseGeoapifySuggestions({ results: towns }, "California").places, []);
@@ -304,7 +318,7 @@ test("Geoapify is asked for US results with the full typed text; failures are er
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(suggestLocations("4318 Eastwood Dr", controller.signal), { name: "AbortError" });
-  delete process.env.VITE_GEOAPIFY_KEY;
+  process.env.VITE_GEOAPIFY_KEY = "off";
   assert.deepEqual(await suggestLocations("4318 Eastwood Blvd"), { addresses: [], places: [] });
   assert.equal(urls.length, 2);
 });

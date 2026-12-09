@@ -6,8 +6,8 @@ first, then Geoapify suggestions. Choosing an address suggestion rewrites the in
 (keeping a typed house number and unit) and runs the Census lookup on it; a single
 Census match is selected automatically, so an address's point always comes from Census.
 With `places`, Geoapify's cities and neighborhoods are offered too and keep Geoapify's
-point. Suggestions need `VITE_GEOAPIFY_KEY`, a browser key restricted to the apps'
-origins in Geoapify; without it, or when Geoapify fails, search falls back to Census.
+point. The Geoapify browser key is built in (`GEOAPIFY_BROWSER_KEY`), restricted to the apps'
+origins in Geoapify; `VITE_GEOAPIFY_KEY` overrides it. When Geoapify fails, search falls back to Census.
 `counties.ts` matches counties from a loaded list (the map's dataset, or the report's
 small county index) without a network request, and labels them "Napa County", "Orleans
 Parish" or "Richmond city" so they are not mistaken for cities.
