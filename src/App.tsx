@@ -59,7 +59,7 @@ import {
 const RiskMap = lazy(() => import("./components/map/Map"));
 const GITHUB_URL = "https://github.com/fulton-ring/nri-future-risk";
 const DONATE_URL = "https://donorbox.org/open-environmental-data-project-donations-2";
-const RISK_REPORT_URL = import.meta.env.VITE_RISK_REPORT_URL || "https://fulton-ring-risk-report.jeremy-herzog.workers.dev/";
+const RISK_REPORT_URL = import.meta.env.VITE_RISK_REPORT_URL || "https://climate-risk-report.fultonring.com/";
 
 // Layout sizes are a per-viewer convenience; never let blocked storage break the page.
 const layoutStorage = {
