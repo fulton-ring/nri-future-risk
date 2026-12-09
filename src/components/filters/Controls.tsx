@@ -22,6 +22,7 @@ const hazardIcons = {
 const metricIcons = { loss: Banknote, multiplier: TrendingUp, risk: Shield };
 import { release } from "../../data/releases";
 import FieldHelp from "./FieldHelp";
+import ClassFilter from "./ClassFilter";
 import {
   Select,
   SelectContent,
@@ -125,6 +126,7 @@ export default function Controls({
               : "Projected annual loss divided by baseline annual loss. 1× means no change."}
         </p>
       </div>
+      <ClassFilter view={view} onChange={onChange} />
       <fieldset>
         <legend className="field-label-row">
           Time period

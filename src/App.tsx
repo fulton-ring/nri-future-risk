@@ -300,7 +300,7 @@ export default function App() {
             <Maximize2 size={15} />
             US extent
           </button>
-          <Legend view={view} county={county} counties={counties} onClassesChange={(classes) => update({ classes })} />
+          <Legend view={view} county={county} counties={counties} />
         </div>
       ) : (
         <ResultsTable

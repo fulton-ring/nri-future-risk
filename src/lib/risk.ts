@@ -59,6 +59,13 @@ export function releaseModels(status = release.status): Model[] {
   return status === "analysis" ? ["L95", "L99"] : ["L95", "L99", "N95", "N99"];
 }
 export const ALL_CLASSES: [number, number] = [0, 4];
+/** Short names for the five map classes, as the legend chart labels them. */
+export const classLabels = (metric: Metric) =>
+  metric === "multiplier" ? ["≤1×", "1–1.5×", "1.5–2×", "2–4×", ">4×"] : ["Very low", "Low", "Moderate", "High", "Very high"];
+export const classRangeLabel = (state: Pick<ViewState, "classes" | "metric">) => {
+  const labels = classLabels(state.metric), [low, high] = state.classes;
+  return low === high ? labels[low] : `${labels[low]} – ${labels[high]}`;
+};
 export const isFiltered = (state: Pick<ViewState, "classes">) => state.classes[0] > 0 || state.classes[1] < 4;
 function readClasses(value: string | null): [number, number] {
   const match = /^([0-4])-([0-4])$/.exec(value ?? "");

@@ -26,12 +26,10 @@ export default function Legend({
   view,
   county,
   counties,
-  onClassesChange,
 }: {
   view: ViewState;
   county?: County;
   counties?: County[];
-  onClassesChange?: (classes: [number, number]) => void;
 }) {
   const [expanded, setExpanded] = useState(true);
   const contentId = useId();
@@ -93,7 +91,7 @@ export default function Legend({
         </button>
       </div>
       <div id={contentId} hidden={!expanded}>
-        <RatingBins view={view} value={hasBin ? value : null} onClassesChange={onClassesChange} counts={counts} />
+        <RatingBins view={view} value={hasBin ? value : null} counts={counts} />
         <div className="legend-missing">
           {[
             null,
