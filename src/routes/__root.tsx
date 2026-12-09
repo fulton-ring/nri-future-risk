@@ -2,7 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-r
 import appCss from '../index.css?url';
 import posthogSnippet from '../analytics/posthog-snippet.js?raw';
 
-const title = 'Future Climate Risk Index';
+const title = 'Climate Risk Index';
 const description = 'Explore how climate change affects county economic losses and risk. Compare FEMA hazard projections, emissions pathways and time periods.';
 const canonical = 'https://fulton-ring.github.io/nri-future-risk/';
 

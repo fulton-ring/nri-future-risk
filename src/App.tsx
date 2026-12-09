@@ -347,7 +347,7 @@ export default function App() {
       <header className="site-header">
         <a className="brand" href={import.meta.env.BASE_URL}>
           <span>
-            <h1>Future Risk Index</h1>
+            <h1>Climate Risk Index</h1>
           </span>
         </a>
         <nav aria-label="Main navigation">
@@ -449,7 +449,7 @@ export default function App() {
         >
           <DialogHeader>
             <DialogTitle>
-              {dialog === "settings" ? "Map settings" : "Welcome to the Future Risk Index"}
+              {dialog === "settings" ? "Map settings" : "Welcome to the Climate Risk Index"}
             </DialogTitle>
             <DialogDescription>
               {dialog === "settings" ? "Choose a data version, hazard, measure and future." : "What the tool represents and how to interpret it."}

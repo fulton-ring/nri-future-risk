@@ -18,8 +18,9 @@ export default function WelcomePrimer() {
       <h3>What is it?</h3>
       <p>
         FEMA released the Future Risk Index in December 2024 and removed it from
-        public view in early 2025. This is a rebuilt version, and the first free
-        tool to show how much climate change could cost American communities.
+        public view in early 2025. The Climate Risk Index is our rebuilt version, and
+        the first free tool to show how much climate change could cost American
+        communities.
       </p>
       <p>
         It adds a climate multiplier to FEMA’s National Risk Index, which
