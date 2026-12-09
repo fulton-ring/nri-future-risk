@@ -1,11 +1,11 @@
-# Climate Informed Risk Index
+# Climate Risk Index
 
 Restored by [Fulton Ring](https://fultonring.com). Read the [project case study](https://fultonring.com/work/climate-risk-data-restoration/).
 
 [Visit Tool](https://fulton-ring.github.io/nri-future-risk/)
 
-Public Environmental Data Partners and Fulton Ring maintain this atlas of FEMA’s
-discontinued National Risk Index (NRI) Future Risk tool, which
+Public Environmental Data Partners and Fulton Ring maintain the Climate Risk Index, a rebuild of
+FEMA’s discontinued National Risk Index (NRI) Future Risk tool (the Future Risk Index), which
 was removed from the public by the US Government in February, 2025. It
 references the following datasets which were downloaded before the tool was
 taken down:

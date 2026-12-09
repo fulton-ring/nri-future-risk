@@ -10,7 +10,7 @@ export const Route = createFileRoute('/')({ component: Home });
 function Introduction() {
   return (
     <main className="site-introduction">
-      <h1>Future Risk Index</h1>
+      <h1>Climate Risk Index</h1>
       <p>The interactive map requires JavaScript. You can still read the guide and version documents.</p>
       <nav aria-label="Version documentation">
         {releases.map(item => <p key={item.id}>
@@ -27,7 +27,7 @@ function LoadingExplorer() {
   return (
     <div className="atlas-app explorer-loading-shell" aria-busy="true">
       <header className="site-header">
-        <a className="brand" href={import.meta.env.BASE_URL}><span><h1>Future Risk Index</h1></span></a>
+        <a className="brand" href={import.meta.env.BASE_URL}><span><h1>Climate Risk Index</h1></span></a>
       </header>
       <main className="explorer-loading"><p role="status">Loading map…</p></main>
     </div>
