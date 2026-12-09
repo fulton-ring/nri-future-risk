@@ -1,5 +1,5 @@
 import bins from '../pipeline/reference/rating-bins.json' with {type:'json'};
-const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumSignificantDigits:3}).format(value);
+const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumSignificantDigits:value!==0&&Math.abs(value)<1?2:3}).format(value);
 export function calculationMethodology(recomputed) {
   return `<h2 id="county-calculations">County calculations</h2>
   <p>Annual loss = baseline hazard expected annual loss × applied hazard multiplier. These are total county dollars per year, not losses per resident. Dollar values calculated from archived multipliers are derived values, not a separate FEMA-published dollar answer key.</p>
