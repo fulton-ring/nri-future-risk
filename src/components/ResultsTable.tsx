@@ -7,6 +7,8 @@ import {
   hazards,
   metrics,
   metricValue,
+  classIndex,
+  isFiltered,
   periodLabel,
   type County,
   type ViewState,
@@ -33,10 +35,18 @@ export default function ResultsTable({
     () => (counties ?? []).map((c) => [`${areaName(c)} ${c.id}`.toLowerCase(), c] as const),
     [counties],
   );
+  const classFilter = isFiltered(view);
   const filtered = useMemo(() => {
     const needle = query.toLowerCase();
-    return searchable.filter(([text]) => text.includes(needle)).map(([, c]) => c);
-  }, [searchable, query]);
+    return searchable
+      .filter(([text, c]) => {
+        if (!text.includes(needle)) return false;
+        if (!classFilter) return true;
+        const cls = classIndex(metricValue(c.values, view), view.metric);
+        return cls >= view.classes[0] && cls <= view.classes[1];
+      })
+      .map(([, c]) => c);
+  }, [searchable, query, classFilter, view]);
   const page = Math.min(tablePage, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
   return (
     <div className="results-table">
@@ -50,6 +60,7 @@ export default function ResultsTable({
       />
       <p className="caption" role="status">
         {filtered.length.toLocaleString()} {areasLabel}
+        {classFilter && " in the legend’s highlighted range"}
       </p>
       {filtered.length > PAGE_SIZE && <nav aria-label="Result pages">
         <button disabled={page === 0} onClick={() => setTablePage(page - 1)}>Previous</button>

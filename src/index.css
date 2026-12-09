@@ -1423,18 +1423,21 @@ th small {
 .release-banner {
   display: flex;
   flex: none;
-  align-items: center;
+  align-items: flex-end;
   gap: 20px;
   padding: 10px 24px;
   border-bottom: 1px solid var(--border);
   background: var(--card);
 }
+/* Label above the dropdown, like the controls in the side panel. */
 .release-banner .version-field {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   flex: none;
 }
+.release-banner .version-field .field-label-row { margin-bottom: 0; }
 .release-banner .version-field > label {
   margin: 0;
   white-space: nowrap;
@@ -1448,8 +1451,8 @@ th small {
 }
 @media (max-width: 700px) {
   .release-banner { align-items: stretch; flex-direction: column; gap: 8px; padding: 10px 16px; }
-  .release-banner .version-field { justify-content: space-between; }
-  .release-banner .atlas-select-trigger { width: min(224px, 70%); }
+  .release-banner .atlas-select-trigger { width: 100%; }
+  .release-banner .version-field { align-items: stretch; }
 }
 
 .site-header .github-link {
@@ -1583,7 +1586,18 @@ td small { display: block; margin-top: 4px; color: var(--muted-foreground); font
 .bin-inspection { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); z-index: 4; display: grid; gap: 5px; font-size: 11px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .bin-inspection small { font-size: 9px; color: var(--muted-foreground); }
 .bin-explorer .bin-caption { font-size: 10px; line-height: 1.45; color: var(--muted-foreground); margin: 5px 0 0; }
-@media (prefers-reduced-motion: reduce) { .range-bar { transition: none; } }
+/* Class range filter in the side panel (shadcn Slider). Thumbs travel between the first and last
+   tick centers, so the slider is inset by half a tick on each side (ticks are 1/5 of the width). */
+.class-filter .field-label-row { margin-bottom: 4px; }
+.class-filter .field-label { font-size: 13px; font-weight: 650; }
+.class-filter-reset { margin-left: auto; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 400; color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.class-filter-slider { width: auto; height: 20px; margin: 0 10%; }
+.class-filter-ticks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 2px 0 0; padding: 0; list-style: none; }
+.class-filter-ticks li { font-size: 10px; line-height: 1.3; text-align: center; color: var(--muted-foreground); }
+.class-filter-ticks li[data-active="true"] { color: var(--foreground); }
+.class-filter-summary { margin: 2px 0 0; font-size: 10px; line-height: 1.45; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.range-chart g { transition: opacity 150ms ease; }
+@media (prefers-reduced-motion: reduce) { .range-bar, .range-chart g { transition: none; } }
 
 .multiplier-floor { font-size: 10px; color: var(--muted-foreground); }
 

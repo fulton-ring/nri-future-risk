@@ -15,6 +15,7 @@ import {
   areaName,
   featureAreaId,
   metricColorExpression,
+  fillOpacityExpression,
   describeValue,
   metricValue,
   type Values,
@@ -127,12 +128,7 @@ export default function RiskMap({
         "source-layer": release.sourceLayer,
         paint: {
           "fill-color": "#b6b3ac",
-          "fill-opacity": [
-            "case",
-            ["boolean", ["feature-state", "hover"], false],
-            Math.max(0, latest.current.view.opacity - 0.22),
-            latest.current.view.opacity,
-          ],
+          "fill-opacity": fillOpacityExpression(latest.current.view),
         },
       });
       map.addLayer({
@@ -318,18 +314,13 @@ export default function RiskMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    map.setPaintProperty("county-fill", "fill-opacity", [
-      "case",
-      ["boolean", ["feature-state", "hover"], false],
-      Math.max(0, view.opacity - 0.22),
-      view.opacity,
-    ]);
+    map.setPaintProperty("county-fill", "fill-opacity", fillOpacityExpression(view));
     map.setLayoutProperty(
       "terrain-shade",
       "visibility",
       view.terrain ? "visible" : "none",
     );
-  }, [ready, view.opacity, view.terrain]);
+  }, [ready, view]);
 
   useEffect(() => {
     const map = mapRef.current;

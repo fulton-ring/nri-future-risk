@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { areaLabel } from '../../data/releases';
 import { binIndex, formatDollars, formatExactNumber, formatNumber, intervalLabel, ratingIntervals, ratingChartScale } from '../../lib/calculations';
-import { palette, type ViewState } from '../../lib/risk';
+import { classLabels, classRangeLabel, isFiltered, palette, type ViewState } from '../../lib/risk';
 
-type Props = {view: ViewState; value?: number | null};
-const categoryLabels=['Very low','Low','Moderate','High','Very high'];
-const multiplierLabels=['≤1×','1–1.5×','1.5–2×','2–4×','>4×'];
+/** Shown/total area counts for the class filter summary. */
+type Counts = {shown: number; total: number; noun: string};
+type Props = {view: ViewState; value?: number | null; counts?: Counts};
 
-function BinChart({view,value}:Props) {
+function BinChart({view,value,counts}:Props) {
   const intervals=ratingIntervals(view.hazard,view.metric);
-  const labels=view.metric === 'multiplier' ? multiplierLabels : categoryLabels;
+  const labels=classLabels(view.metric);
   const current=value === null || value === undefined ? -1 : binIndex(value,intervals);
   const [pinned,setPinned]=useState<number|null>(null);
   const [hovered,setHovered]=useState<number|null>(null);
@@ -29,7 +29,8 @@ function BinChart({view,value}:Props) {
         {intervals.map((interval,i)=>{
           const center=left+column*(i+0.5), width=column*(i === active ? 0.7 : 0.48);
           const low=interval.lower ?? 0, high=interval.upper ?? ceiling;
-          return <g key={i}>
+          const shown=i >= view.classes[0] && i <= view.classes[1];
+          return <g key={i} opacity={shown ? 1 : 0.25}>
             {interval.upper === null
               ? <path d={`M${center-width/2},${y(low)} V${top+8} L${center},${top} L${center+width/2},${top+8} V${y(low)} Z`} fill={palette[i]} className="range-bar" />
               : <rect x={center-width/2} y={y(high)} width={width} height={Math.max(0,y(low)-y(high))} fill={palette[i]} className="range-bar" />}
@@ -52,6 +53,9 @@ function BinChart({view,value}:Props) {
           onClick={()=>setPinned(pinned === i ? null : i)} />)}
       </div>
     </div>
+    {isFiltered(view) && <p className="class-filter-summary" role="status">
+      Showing {classRangeLabel(view)}{counts ? <> · {counts.shown.toLocaleString()} of {counts.total.toLocaleString()} {counts.noun}</> : null}
+    </p>}
     {selected && <div className="bin-inspection" role="status" aria-live="polite">
       <strong>{view.metric === 'multiplier' ? 'Map interval' : selected.label}</strong>
       <span>{intervalLabel(selected,view.metric)}{view.metric === 'loss' ? ' / year' : ''}</span>
