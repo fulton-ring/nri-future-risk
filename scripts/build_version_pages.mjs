@@ -21,7 +21,7 @@ const shareHead = (release, kind, label) => {
     ? `How the ${label} version of the Climate Risk Index was built: sources, method and limits.`
     : `Download the data behind the ${label} version of the Climate Risk Index, with checksums and provenance.`;
   const url = `${site}versions/${encodeURIComponent(release.id)}/${kind.toLowerCase()}.html`;
-  return `<title>${escape(pageTitle)}</title><meta name="description" content="${escape(description)}"><link rel="canonical" href="${url}">`
+  return `<title>${escape(pageTitle)}</title><meta name="description" content="${escape(description)}"><link rel="canonical" href="${url}"><link rel="icon" href="../../favicon.ico" sizes="32x32">`
     + `<meta property="og:title" content="${escape(pageTitle)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${url}"><meta property="og:type" content="article"><meta property="og:site_name" content="Climate Risk Index"><meta property="og:image" content="${site}og-image.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`
     + `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escape(pageTitle)}"><meta name="twitter:description" content="${escape(description)}"><meta name="twitter:image" content="${site}og-image.jpg">`;
 };

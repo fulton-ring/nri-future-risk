@@ -37,6 +37,10 @@ export const Route = createRootRoute({
     links: [
       { rel: 'stylesheet', href: appCss },
       { rel: 'canonical', href: canonical },
+      // PEDP's icons, copied from publicenvirodata.org.
+      { rel: 'icon', href: `${import.meta.env.BASE_URL}favicon.ico`, sizes: '32x32' },
+      { rel: 'icon', href: `${import.meta.env.BASE_URL}icon.png`, type: 'image/png', sizes: '216x216' },
+      { rel: 'apple-touch-icon', href: `${import.meta.env.BASE_URL}apple-touch-icon.png` },
     ],
   }),
   component: RootDocument,
